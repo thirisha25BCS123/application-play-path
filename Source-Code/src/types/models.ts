@@ -109,6 +109,15 @@ export interface ParentObservation {
   updatedAt?: string; // ISO timestamp
 }
 
+export interface CelebrationEvent {
+  id: string;
+  kind: 'activity' | 'milestone' | 'badge' | 'observation';
+  title: string;
+  message: string;
+  starsEarned: number;
+  unlockedBadges?: string[];
+}
+
 export interface PlayPathState {
   children: ChildProfile[];
   activeChildId: string | null;
@@ -116,6 +125,7 @@ export interface PlayPathState {
   activityRecords: Record<string, ActivityRecord>;   // key: `${childId}:${activityId}`
   observations: ParentObservation[];
   themeMode: 'system' | 'light' | 'dark';
+  reducedMotion: 'system' | 'on' | 'off';
   hasCompletedOnboarding: boolean;
   userEmail: string | null;
 }

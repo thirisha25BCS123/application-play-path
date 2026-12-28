@@ -10,6 +10,7 @@ export const DEFAULT_STATE: PlayPathState = {
   activityRecords: {},
   observations: [],
   themeMode: 'system',
+  reducedMotion: 'system',
   hasCompletedOnboarding: false,
   userEmail: null,
 };
@@ -28,6 +29,10 @@ export async function loadPlayPathState(): Promise<PlayPathState> {
       themeMode:
         parsed.themeMode === 'light' || parsed.themeMode === 'dark'
           ? parsed.themeMode
+          : 'system',
+      reducedMotion:
+        parsed.reducedMotion === 'on' || parsed.reducedMotion === 'off'
+          ? parsed.reducedMotion
           : 'system',
       hasCompletedOnboarding: Boolean(parsed.hasCompletedOnboarding),
       userEmail: typeof parsed.userEmail === 'string' ? parsed.userEmail : null,

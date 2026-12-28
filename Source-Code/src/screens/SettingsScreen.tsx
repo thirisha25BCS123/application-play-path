@@ -10,12 +10,20 @@ import { syncStateWithBackend } from '../services/backend/syncService';
 import { RootStackParamList } from '../navigation/types';
 
 const THEME_MODES: Array<'system' | 'light' | 'dark'> = ['system', 'light', 'dark'];
+const MOTION_MODES: Array<'system' | 'on' | 'off'> = ['system', 'on', 'off'];
 
 export function SettingsScreen() {
   const theme = useTheme();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { state, setThemeMode, resetOnboarding, resetAllData } = usePlayPath();
+  const {
+    state,
+    setThemeMode,
+    setReducedMotion,
+    triggerCelebration,
+    resetOnboarding,
+    resetAllData,
+  } = usePlayPath();
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
   const handleSyncCheck = async () => {
@@ -84,6 +92,60 @@ export function SettingsScreen() {
             );
           })}
         </View>
+      </PlayCard>
+
+      <PlayCard variant="surface" shadow="sm">
+        <PlayText variant="subheading">Motion & Celebrations</PlayText>
+        <PlayText variant="caption" tone="muted">
+          Reduced motion disables confetti and bounce animations while keeping congratulatory messages and star awards.
+        </PlayText>
+        <View style={styles.row}>
+          {MOTION_MODES.map((mode) => {
+            const active = state.reducedMotion === mode;
+            return (
+              <Pressable
+                key={mode}
+                onPress={() => setReducedMotion(mode)}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: active
+                      ? theme.colors.primary
+                      : theme.colors.surfaceAlt,
+                    borderRadius: theme.radius.pill,
+                  },
+                ]}
+              >
+                <PlayText
+                  variant="label"
+                  color={active ? theme.colors.onPrimary : theme.colors.text}
+                >
+                  {mode === 'system'
+                    ? 'SYSTEM'
+                    : mode === 'on'
+                    ? 'REDUCED'
+                    : 'FULL MOTION'}
+                </PlayText>
+              </Pressable>
+            );
+          })}
+        </View>
+        <PlayButton
+          label="Preview Celebration"
+          leftIcon="sparkles-outline"
+          variant="soft"
+          size="sm"
+          onPress={() =>
+            triggerCelebration({
+              kind: 'badge',
+              title: 'Amazing Progress!',
+              message:
+                'Every playful moment helps your little one grow with confidence.',
+              starsEarned: 15,
+              unlockedBadges: ['First Bloom'],
+            })
+          }
+        />
       </PlayCard>
 
       <PlayCard variant="surface" shadow="sm">

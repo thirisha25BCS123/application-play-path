@@ -4,9 +4,11 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
+  CelebrationEvent,
   ChildProfile,
   DevelopmentDomain,
   MilestoneStatus,
@@ -19,7 +21,9 @@ import {
   savePlayPathState,
 } from '../services/storageService';
 import { makeMilestoneKey } from '../services/milestoneService';
-import { makeActivityKey } from '../services/activityService';
+import { getActivityById, makeActivityKey } from '../services/activityService';
+import { SEED_MILESTONES } from '../data/seedMilestones';
+import { computeChildRewards } from '../services/rewardService';
 import {
   fetchChildMilestoneRecordsFromDb,
   GardenDbSyncStatus,
@@ -79,6 +83,10 @@ interface PlayPathContextValue {
   ) => void;
   deleteObservation: (observationId: string) => void;
   setThemeMode: (mode: 'system' | 'light' | 'dark') => void;
+  setReducedMotion: (mode: 'system' | 'on' | 'off') => void;
+  celebration: CelebrationEvent | null;
+  triggerCelebration: (event: Omit<CelebrationEvent, 'id'>) => void;
+  dismissCelebration: () => void;
   completeOnboarding: (email?: string | null) => void;
   resetOnboarding: () => void;
   resetAllData: () => Promise<void>;
@@ -88,9 +96,78 @@ const PlayPathContext = createContext<PlayPathContextValue | null>(null);
 
 export function PlayPathProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PlayPathState>(DEFAULT_STATE);
+  const stateRef = useRef<PlayPathState>(DEFAULT_STATE);
   const [isLoaded, setIsLoaded] = useState(false);
   const [gardenSyncStatus, setGardenSyncStatus] =
     useState<GardenDbSyncStatus | null>(null);
+  const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  const triggerCelebration = useCallback(
+    (event: Omit<CelebrationEvent, 'id'>) => {
+      setCelebration({ ...event, id: `cel-${Date.now()}` });
+    },
+    []
+  );
+
+  const dismissCelebration = useCallback(() => {
+    setCelebration(null);
+  }, []);
+
+  const announceRewardsIfChanged = useCallback(
+    (
+      prev: PlayPathState,
+      next: PlayPathState,
+      childId: string,
+      fallbackEvent: Omit<CelebrationEvent, 'id'> | null
+    ) => {
+      const prevRewards = computeChildRewards({
+        childId,
+        milestoneRecords: prev.milestoneRecords,
+        activityRecords: prev.activityRecords,
+        observations: prev.observations,
+      });
+      const nextRewards = computeChildRewards({
+        childId,
+        milestoneRecords: next.milestoneRecords,
+        activityRecords: next.activityRecords,
+        observations: next.observations,
+      });
+
+      const prevUnlocked = new Set(
+        prevRewards.badges.filter((b) => b.unlocked).map((b) => b.id)
+      );
+      const newlyUnlocked = nextRewards.badges
+        .filter((b) => b.unlocked && !prevUnlocked.has(b.id))
+        .map((b) => b.title);
+
+      const starsEarned = Math.max(0, nextRewards.totalStars - prevRewards.totalStars);
+
+      if (newlyUnlocked.length > 0) {
+        triggerCelebration({
+          kind: 'badge',
+          title:
+            newlyUnlocked.length === 1
+              ? `Badge Unlocked: ${newlyUnlocked[0]}!`
+              : 'New Badges Unlocked!',
+          message:
+            fallbackEvent?.message ??
+            'Amazing teamwork! Every small step helps your little one blossom.',
+          starsEarned: starsEarned > 0 ? starsEarned : fallbackEvent?.starsEarned ?? 0,
+          unlockedBadges: newlyUnlocked,
+        });
+      } else if (fallbackEvent) {
+        triggerCelebration({
+          ...fallbackEvent,
+          starsEarned: starsEarned > 0 ? starsEarned : fallbackEvent.starsEarned,
+        });
+      }
+    },
+    [triggerCelebration]
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -216,45 +293,67 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       note?: string,
       childIdOverride?: string
     ) => {
-      persist((prev) => {
-        const targetChildId = childIdOverride ?? prev.activeChildId;
-        if (!targetChildId) return prev;
-        const key = makeMilestoneKey(targetChildId, milestoneId);
-        const existing = prev.milestoneRecords[key];
-        const nowIso = new Date().toISOString();
-        const prevHistory = existing?.history ?? [];
-        const nextHistory = [
-          {
-            status,
-            timestamp: nowIso,
-            note: note !== undefined ? note : existing?.note,
-          },
-          ...prevHistory,
-        ].slice(0, 25);
+      const prev = stateRef.current;
+      const targetChildId = childIdOverride ?? prev.activeChildId;
+      if (!targetChildId) return;
 
-        const nextRecord = {
-          childId: targetChildId,
-          milestoneId,
+      const key = makeMilestoneKey(targetChildId, milestoneId);
+      const existing = prev.milestoneRecords[key];
+      const nowIso = new Date().toISOString();
+      const prevHistory = existing?.history ?? [];
+      const nextHistory = [
+        {
           status,
-          achievedDate:
-            status === 'achieved'
-              ? nowIso.slice(0, 10)
-              : existing?.achievedDate,
+          timestamp: nowIso,
           note: note !== undefined ? note : existing?.note,
-          updatedAt: nowIso,
-          history: nextHistory,
-        };
-        void upsertMilestoneRecordToDb(nextRecord);
-        return {
-          ...prev,
-          milestoneRecords: {
-            ...prev.milestoneRecords,
-            [key]: nextRecord,
-          },
-        };
-      });
+        },
+        ...prevHistory,
+      ].slice(0, 25);
+
+      const nextRecord = {
+        childId: targetChildId,
+        milestoneId,
+        status,
+        achievedDate:
+          status === 'achieved'
+            ? nowIso.slice(0, 10)
+            : existing?.achievedDate,
+        note: note !== undefined ? note : existing?.note,
+        updatedAt: nowIso,
+        history: nextHistory,
+      };
+      const next: PlayPathState = {
+        ...prev,
+        milestoneRecords: {
+          ...prev.milestoneRecords,
+          [key]: nextRecord,
+        },
+      };
+
+      stateRef.current = next;
+      setState(next);
+      void savePlayPathState(next);
+      void upsertMilestoneRecordToDb(nextRecord);
+
+      if (existing?.status !== status && (status === 'achieved' || status === 'emerging')) {
+        const milestone = SEED_MILESTONES.find((m) => m.id === milestoneId);
+        const childName =
+          prev.children.find((c) => c.id === targetChildId)?.name ?? 'Your child';
+        announceRewardsIfChanged(prev, next, targetChildId, {
+          kind: 'milestone',
+          title:
+            status === 'achieved'
+              ? 'A New Flower Bloomed!'
+              : 'A Little Sprout Is Growing!',
+          message:
+            status === 'achieved'
+              ? `${childName} achieved "${milestone?.title ?? 'a milestone'}". Wonderful progress!`
+              : `${childName} is making progress on "${milestone?.title ?? 'a milestone'}". Keep encouraging!`,
+          starsEarned: status === 'achieved' ? 10 : 5,
+        });
+      }
     },
-    [persist]
+    [announceRewardsIfChanged]
   );
 
   const syncActiveChildGarden = useCallback(async () => {
@@ -285,28 +384,44 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
 
   const toggleActivityTried = useCallback(
     (activityId: string, childIdOverride?: string) => {
-      persist((prev) => {
-        const targetChildId = childIdOverride ?? prev.activeChildId;
-        if (!targetChildId) return prev;
-        const key = makeActivityKey(targetChildId, activityId);
-        const existing = prev.activityRecords[key];
-        const nextTried = !existing?.isTried;
-        return {
-          ...prev,
-          activityRecords: {
-            ...prev.activityRecords,
-            [key]: {
-              childId: targetChildId,
-              activityId,
-              isTried: nextTried,
-              isFavorite: existing?.isFavorite ?? false,
-              lastTriedAt: nextTried ? new Date().toISOString() : undefined,
-            },
+      const prev = stateRef.current;
+      const targetChildId = childIdOverride ?? prev.activeChildId;
+      if (!targetChildId) return;
+
+      const key = makeActivityKey(targetChildId, activityId);
+      const existing = prev.activityRecords[key];
+      const nextTried = !existing?.isTried;
+      const next: PlayPathState = {
+        ...prev,
+        activityRecords: {
+          ...prev.activityRecords,
+          [key]: {
+            childId: targetChildId,
+            activityId,
+            isTried: nextTried,
+            isFavorite: existing?.isFavorite ?? false,
+            lastTriedAt: nextTried ? new Date().toISOString() : undefined,
           },
-        };
-      });
+        },
+      };
+
+      stateRef.current = next;
+      setState(next);
+      void savePlayPathState(next);
+
+      if (nextTried) {
+        const activity = getActivityById(activityId);
+        const childName =
+          prev.children.find((c) => c.id === targetChildId)?.name ?? 'Your child';
+        announceRewardsIfChanged(prev, next, targetChildId, {
+          kind: 'activity',
+          title: 'Way to Play & Learn!',
+          message: `You and ${childName} completed "${activity?.title ?? 'a learning activity'}".`,
+          starsEarned: 5,
+        });
+      }
     },
-    [persist]
+    [announceRewardsIfChanged]
   );
 
   const toggleActivityFavorite = useCallback(
@@ -344,30 +459,35 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       domain?: DevelopmentDomain,
       childIdOverride?: string
     ) => {
-      persist((prev) => {
-        const targetChildId = childIdOverride ?? prev.activeChildId;
-        if (!targetChildId) return prev;
-        const nowIso = new Date().toISOString();
-        return {
-          ...prev,
-          observations: [
-            {
-              id: `obs-${Date.now()}`,
-              childId: targetChildId,
-              type,
-              title: title.trim(),
-              note: note.trim(),
-              observedDate: observedDate?.trim() || nowIso.slice(0, 10),
-              photoUri,
-              domain,
-              createdAt: nowIso,
-            },
-            ...prev.observations,
-          ],
-        };
-      });
+      const prev = stateRef.current;
+      const targetChildId = childIdOverride ?? prev.activeChildId;
+      if (!targetChildId) return;
+      const nowIso = new Date().toISOString();
+      const next: PlayPathState = {
+        ...prev,
+        observations: [
+          {
+            id: `obs-${Date.now()}`,
+            childId: targetChildId,
+            type,
+            title: title.trim(),
+            note: note.trim(),
+            observedDate: observedDate?.trim() || nowIso.slice(0, 10),
+            photoUri,
+            domain,
+            createdAt: nowIso,
+          },
+          ...prev.observations,
+        ],
+      };
+
+      stateRef.current = next;
+      setState(next);
+      void savePlayPathState(next);
+
+      announceRewardsIfChanged(prev, next, targetChildId, null);
     },
-    [persist]
+    [announceRewardsIfChanged]
   );
 
   const updateObservation = useCallback(
@@ -420,6 +540,13 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
     [persist]
   );
 
+  const setReducedMotion = useCallback(
+    (reducedMotion: 'system' | 'on' | 'off') => {
+      persist((prev) => ({ ...prev, reducedMotion }));
+    },
+    [persist]
+  );
+
   const completeOnboarding = useCallback(
     (email?: string | null) => {
       persist((prev) => ({
@@ -463,6 +590,10 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       updateObservation,
       deleteObservation,
       setThemeMode,
+      setReducedMotion,
+      celebration,
+      triggerCelebration,
+      dismissCelebration,
       completeOnboarding,
       resetOnboarding,
       resetAllData,
@@ -484,6 +615,10 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       updateObservation,
       deleteObservation,
       setThemeMode,
+      setReducedMotion,
+      celebration,
+      triggerCelebration,
+      dismissCelebration,
       completeOnboarding,
       resetOnboarding,
       resetAllData,
