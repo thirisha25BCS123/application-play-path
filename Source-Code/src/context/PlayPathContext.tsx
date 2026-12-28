@@ -19,11 +19,18 @@ import {
 } from '../services/storageService';
 import { makeMilestoneKey } from '../services/milestoneService';
 import { makeActivityKey } from '../services/activityService';
+import {
+  fetchChildMilestoneRecordsFromDb,
+  GardenDbSyncStatus,
+  upsertMilestoneRecordToDb,
+} from '../services/backend/gardenRepository';
 
 interface PlayPathContextValue {
   state: PlayPathState;
   isLoaded: boolean;
   activeChild: ChildProfile | null;
+  gardenSyncStatus: GardenDbSyncStatus | null;
+  syncActiveChildGarden: () => Promise<void>;
   addChild: (name: string, dateOfBirth: string, avatarColor: string) => void;
   selectChild: (childId: string) => void;
   deleteChild: (childId: string) => void;
@@ -45,6 +52,8 @@ const PlayPathContext = createContext<PlayPathContextValue | null>(null);
 export function PlayPathProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PlayPathState>(DEFAULT_STATE);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [gardenSyncStatus, setGardenSyncStatus] =
+    useState<GardenDbSyncStatus | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -112,27 +121,55 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
         if (!prev.activeChildId) return prev;
         const key = makeMilestoneKey(prev.activeChildId, milestoneId);
         const existing = prev.milestoneRecords[key];
+        const nextRecord = {
+          childId: prev.activeChildId,
+          milestoneId,
+          status,
+          achievedDate:
+            status === 'achieved'
+              ? new Date().toISOString().slice(0, 10)
+              : existing?.achievedDate,
+          note: note !== undefined ? note : existing?.note,
+          updatedAt: new Date().toISOString(),
+        };
+        void upsertMilestoneRecordToDb(nextRecord);
         return {
           ...prev,
           milestoneRecords: {
             ...prev.milestoneRecords,
-            [key]: {
-              childId: prev.activeChildId,
-              milestoneId,
-              status,
-              achievedDate:
-                status === 'achieved'
-                  ? new Date().toISOString().slice(0, 10)
-                  : existing?.achievedDate,
-              note: note !== undefined ? note : existing?.note,
-              updatedAt: new Date().toISOString(),
-            },
+            [key]: nextRecord,
           },
         };
       });
     },
     [persist]
   );
+
+  const syncActiveChildGarden = useCallback(async () => {
+    if (!state.activeChildId) {
+      setGardenSyncStatus(null);
+      return;
+    }
+    const result = await fetchChildMilestoneRecordsFromDb(
+      state.activeChildId,
+      state.milestoneRecords
+    );
+    setGardenSyncStatus(result.syncStatus);
+    if (result.syncStatus.source === 'supabase') {
+      persist((prev) => ({
+        ...prev,
+        milestoneRecords: result.records,
+      }));
+    }
+  }, [state.activeChildId, state.milestoneRecords, persist]);
+
+  useEffect(() => {
+    if (isLoaded && state.activeChildId) {
+      void syncActiveChildGarden();
+    } else if (!state.activeChildId) {
+      setGardenSyncStatus(null);
+    }
+  }, [isLoaded, state.activeChildId]);
 
   const toggleActivityTried = useCallback(
     (activityId: string) => {
@@ -220,6 +257,8 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       state,
       isLoaded,
       activeChild,
+      gardenSyncStatus,
+      syncActiveChildGarden,
       addChild,
       selectChild,
       deleteChild,
@@ -235,6 +274,8 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       state,
       isLoaded,
       activeChild,
+      gardenSyncStatus,
+      syncActiveChildGarden,
       addChild,
       selectChild,
       deleteChild,

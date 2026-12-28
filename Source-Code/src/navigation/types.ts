@@ -1,3 +1,5 @@
+import { DevelopmentDomain } from '../types/models';
+
 export type TabParamList = {
   HomeTab: undefined;
   MilestonesTab: undefined;
@@ -11,6 +13,8 @@ export type RootStackParamList = {
   Register: undefined;
   ForgotPassword: { initialEmail?: string } | undefined;
   MainTabs: undefined;
+  ChildDashboard: undefined;
+  CategoryExplorer: { domain: DevelopmentDomain };
   Profiles: undefined;
   ActivityDetail: { activityId: string };
   Settings: undefined;

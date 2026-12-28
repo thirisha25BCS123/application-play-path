@@ -12,6 +12,8 @@ import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { RegisterScreen } from '../screens/RegisterScreen';
 import { ForgotPasswordScreen } from '../screens/ForgotPasswordScreen';
+import { ChildDashboardScreen } from '../screens/ChildDashboardScreen';
+import { CategoryExplorerScreen } from '../screens/CategoryExplorerScreen';
 import { ProfilesScreen } from '../screens/ProfilesScreen';
 import { ActivityDetailScreen } from '../screens/ActivityDetailScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
@@ -87,6 +89,16 @@ export function RootNavigator() {
           name="MainTabs"
           component={TabNavigator}
           options={{ headerShown: false, animation: 'fade' }}
+        />
+        <Stack.Screen
+          name="ChildDashboard"
+          component={ChildDashboardScreen}
+          options={{ title: 'Child Garden' }}
+        />
+        <Stack.Screen
+          name="CategoryExplorer"
+          component={CategoryExplorerScreen}
+          options={{ title: 'Development Garden' }}
         />
         <Stack.Screen
           name="Profiles"
