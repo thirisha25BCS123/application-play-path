@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { DOMAIN_META } from '../data/ageBands';
+import { formatMilestoneTimestamp } from '../services/milestoneService';
 import { LearningActivity } from '../types/models';
 import { useTheme } from '../theme';
 import { ActivityIllustration } from './activities/ActivityIllustration';
@@ -11,6 +12,8 @@ interface ActivityCardProps {
   activity: LearningActivity;
   isTried: boolean;
   isFavorite: boolean;
+  completedAt?: string;
+  recommendationReason?: string;
   onPress: () => void;
   onToggleFavorite: () => void;
 }
@@ -19,6 +22,8 @@ export function ActivityCard({
   activity,
   isTried,
   isFavorite,
+  completedAt,
+  recommendationReason,
   onPress,
   onToggleFavorite,
 }: ActivityCardProps) {
@@ -50,6 +55,22 @@ export function ActivityCard({
             {activity.description}
           </PlayText>
 
+          {recommendationReason ? (
+            <View
+              style={[
+                styles.reasonPill,
+                {
+                  backgroundColor: theme.colors.lavenderSoft,
+                  borderRadius: theme.radius.pill,
+                },
+              ]}
+            >
+              <PlayText variant="caption" tone="primary">
+                {recommendationReason}
+              </PlayText>
+            </View>
+          ) : null}
+
           <View style={styles.footerRow}>
             <PlayText variant="caption" tone="subtle">
               {activity.materials.length} material
@@ -58,7 +79,9 @@ export function ActivityCard({
             </PlayText>
             {isTried ? (
               <PlayText variant="caption" tone="success">
-                Tried ✓
+                {completedAt
+                  ? `Completed ${formatMilestoneTimestamp(completedAt)}`
+                  : 'Completed ✓'}
               </PlayText>
             ) : null}
           </View>
@@ -87,10 +110,18 @@ const styles = StyleSheet.create({
   meta: {
     flex: 1,
   },
+  reasonPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    marginTop: 2,
+  },
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
     marginTop: 2,
   },
 });
