@@ -7,31 +7,31 @@ export const DOMAIN_META: Record<
   physical: {
     label: 'Physical Development',
     shortLabel: 'Physical',
-    color: '#2E7D6B',
+    color: '#2C8A6E', // Mint deep
     icon: 'walk-outline',
   },
   cognitive: {
     label: 'Cognitive Development',
     shortLabel: 'Cognitive',
-    color: '#3B6FD8',
+    color: '#2B79B8', // Sky Blue deep
     icon: 'bulb-outline',
   },
   language: {
     label: 'Language & Communication',
     shortLabel: 'Language',
-    color: '#8B5CF6',
+    color: '#6B57B8', // Lavender deep
     icon: 'chatbubble-ellipses-outline',
   },
   social: {
     label: 'Social Development',
     shortLabel: 'Social',
-    color: '#D97706',
+    color: '#C96A3B', // Peach deep
     icon: 'people-outline',
   },
   emotional: {
     label: 'Emotional Development',
     shortLabel: 'Emotional',
-    color: '#D9467A',
+    color: '#B85D82', // Soft rose accent
     icon: 'heart-outline',
   },
 };

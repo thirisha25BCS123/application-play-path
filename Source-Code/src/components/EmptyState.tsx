@@ -1,7 +1,7 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '../theme/ThemeContext';
+import { PlayButton, PlayCard, PlayIcon, PlayText } from './ui';
 
 interface EmptyStateProps {
   icon?: keyof typeof Ionicons.glyphMap;
@@ -18,44 +18,30 @@ export function EmptyState({
   actionLabel,
   onAction,
 }: EmptyStateProps) {
-  const theme = useTheme();
-
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border,
-          borderRadius: theme.radius.lg,
-        },
-      ]}
-    >
-      <Ionicons name={icon} size={32} color={theme.colors.primary} />
-      <Text style={[theme.typography.heading, { color: theme.colors.text, textAlign: 'center' }]}>
+    <PlayCard variant="cream" shadow="sm" padding={24} style={styles.container}>
+      <PlayIcon name={icon} tone="lavender" size="lg" />
+      <PlayText variant="heading" align="center">
         {title}
-      </Text>
-      <Text style={[theme.typography.body, { color: theme.colors.textMuted, textAlign: 'center' }]}>
+      </PlayText>
+      <PlayText variant="body" tone="muted" align="center">
         {description}
-      </Text>
+      </PlayText>
       {actionLabel && onAction ? (
-        <Pressable
-          onPress={onAction}
-          style={[
-            styles.button,
-            { backgroundColor: theme.colors.primary, borderRadius: theme.radius.pill },
-          ]}
-        >
-          <Text style={[theme.typography.label, { color: '#FFFFFF' }]}>
-            {actionLabel}
-          </Text>
-        </Pressable>
+        <View style={styles.action}>
+          <PlayButton
+            label={actionLabel}
+            onPress={onAction}
+            variant="gradient"
+            gradient="hero"
+          />
+        </View>
       ) : null}
-    </View>
+    </PlayCard>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 24, borderWidth: 1, alignItems: 'center', gap: 10 },
-  button: { paddingHorizontal: 20, paddingVertical: 10, marginTop: 6 },
+  container: { alignItems: 'center', gap: 10 },
+  action: { marginTop: 6 },
 });

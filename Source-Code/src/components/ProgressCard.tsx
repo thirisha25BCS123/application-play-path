@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { useTheme } from '../theme/ThemeContext';
+import { StyleSheet, View } from 'react-native';
+import { useTheme } from '../theme';
+import { PlayCard, PlayText } from './ui';
 
 interface ProgressCardProps {
   title: string;
@@ -20,28 +21,19 @@ export function ProgressCard({
   const barColor = accentColor ?? theme.colors.primary;
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border,
-          borderRadius: theme.radius.lg,
-        },
-      ]}
-    >
+    <PlayCard variant="surface" shadow="sm">
       <View style={styles.row}>
-        <Text style={[theme.typography.subheading, { color: theme.colors.text }]}>
+        <PlayText variant="subheading" style={styles.title}>
           {title}
-        </Text>
-        <Text style={[theme.typography.subheading, { color: barColor }]}>
+        </PlayText>
+        <PlayText variant="subheading" color={barColor}>
           {clamped}%
-        </Text>
+        </PlayText>
       </View>
       {subtitle ? (
-        <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
+        <PlayText variant="caption" tone="muted">
           {subtitle}
-        </Text>
+        </PlayText>
       ) : null}
       <View
         style={[
@@ -60,13 +52,13 @@ export function ProgressCard({
           ]}
         />
       </View>
-    </View>
+    </PlayCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 16, borderWidth: 1, gap: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  title: { flex: 1 },
   track: { height: 10, overflow: 'hidden' },
   fill: { height: '100%' },
 });

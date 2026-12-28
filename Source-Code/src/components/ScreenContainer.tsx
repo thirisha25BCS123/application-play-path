@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme } from '../theme/ThemeContext';
+import { useResponsive, useTheme } from '../theme';
 
 interface ScreenContainerProps {
   children: React.ReactNode;
@@ -15,6 +15,14 @@ export function ScreenContainer({
   contentStyle,
 }: ScreenContainerProps) {
   const theme = useTheme();
+  const { horizontalPadding, contentMaxWidth } = useResponsive();
+
+  const innerStyle: ViewStyle = {
+    width: '100%',
+    maxWidth: contentMaxWidth,
+    alignSelf: 'center',
+    paddingHorizontal: horizontalPadding,
+  };
 
   if (!scroll) {
     return (
@@ -22,7 +30,9 @@ export function ScreenContainer({
         edges={['top', 'left', 'right']}
         style={[styles.flex, { backgroundColor: theme.colors.background }]}
       >
-        <View style={[styles.content, contentStyle]}>{children}</View>
+        <View style={[styles.flex, innerStyle, styles.topPad, contentStyle]}>
+          {children}
+        </View>
       </SafeAreaView>
     );
   }
@@ -33,7 +43,7 @@ export function ScreenContainer({
       style={[styles.flex, { backgroundColor: theme.colors.background }]}
     >
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, contentStyle]}
+        contentContainerStyle={[styles.scrollContent, innerStyle, contentStyle]}
         showsVerticalScrollIndicator={false}
       >
         {children}
@@ -44,6 +54,10 @@ export function ScreenContainer({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
-  scrollContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32, gap: 14 },
+  topPad: { paddingTop: 12 },
+  scrollContent: {
+    paddingTop: 14,
+    paddingBottom: 36,
+    gap: 14,
+  },
 });
