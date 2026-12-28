@@ -1,3 +1,5 @@
+import { getSupabaseClient } from './supabaseClient';
+
 export interface ApiConfig {
   baseUrl: string;
   timeoutMs: number;
@@ -11,26 +13,54 @@ export const apiConfig: ApiConfig = {
   timeoutMs: 10000,
 };
 
+async function getAuthHeader(): Promise<Record<string, string>> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return {};
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   options?: RequestInit
 ): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), apiConfig.timeoutMs);
+  const authHeader = await getAuthHeader();
 
   try {
     const response = await fetch(`${apiConfig.baseUrl}${path}`, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
+        ...authHeader,
         ...(options?.headers ?? {}),
       },
       signal: controller.signal,
     });
 
     if (!response.ok) {
-      throw new Error(`API ${response.status}: ${response.statusText}`);
+      let detail = response.statusText;
+      try {
+        const body = (await response.json()) as {
+          error?: { message?: string };
+        };
+        if (body?.error?.message) detail = body.error.message;
+      } catch {
+        // Use HTTP statusText fallback
+      }
+      throw new Error(`API ${response.status}: ${detail}`);
     }
+
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
     return (await response.json()) as T;
   } finally {
     clearTimeout(timer);

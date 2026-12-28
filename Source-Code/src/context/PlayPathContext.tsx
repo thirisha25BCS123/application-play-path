@@ -29,6 +29,16 @@ import {
   GardenDbSyncStatus,
   upsertMilestoneRecordToDb,
 } from '../services/backend/gardenRepository';
+import {
+  createChildRemote,
+  createObservationRemote,
+  deleteChildRemote,
+  deleteObservationRemote,
+  updateChildRemote,
+  updateObservationRemote,
+  upsertActivityRemote,
+  upsertMilestoneRemote,
+} from '../services/backend/playPathApi';
 
 interface PlayPathContextValue {
   state: PlayPathState;
@@ -210,6 +220,7 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
         children: [...prev.children, newChild],
         activeChildId: newChild.id,
       }));
+      void createChildRemote(newChild);
     },
     [persist]
   );
@@ -238,6 +249,7 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
             : child
         ),
       }));
+      void updateChildRemote(childId, updates);
     },
     [persist]
   );
@@ -282,6 +294,7 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
           observations,
         };
       });
+      void deleteChildRemote(childId);
     },
     [persist]
   );
@@ -334,6 +347,15 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       setState(next);
       void savePlayPathState(next);
       void upsertMilestoneRecordToDb(nextRecord);
+      const milestoneMeta = SEED_MILESTONES.find((m) => m.id === milestoneId);
+      void upsertMilestoneRemote({
+        childId: targetChildId,
+        milestoneId,
+        status,
+        domain: milestoneMeta?.domain,
+        title: milestoneMeta?.title,
+        note: nextRecord.note,
+      });
 
       if (existing?.status !== status && (status === 'achieved' || status === 'emerging')) {
         const milestone = SEED_MILESTONES.find((m) => m.id === milestoneId);
@@ -408,6 +430,16 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       stateRef.current = next;
       setState(next);
       void savePlayPathState(next);
+      const actMeta = getActivityById(activityId);
+      void upsertActivityRemote({
+        childId: targetChildId,
+        activityId,
+        isTried: nextTried,
+        isFavorite: existing?.isFavorite ?? false,
+        durationMinutes: actMeta?.durationMinutes,
+        domain: actMeta?.domain,
+        title: actMeta?.title,
+      });
 
       if (nextTried) {
         const activity = getActivityById(activityId);
@@ -426,27 +458,40 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
 
   const toggleActivityFavorite = useCallback(
     (activityId: string, childIdOverride?: string) => {
-      persist((prev) => {
-        const targetChildId = childIdOverride ?? prev.activeChildId;
-        if (!targetChildId) return prev;
-        const key = makeActivityKey(targetChildId, activityId);
-        const existing = prev.activityRecords[key];
-        return {
-          ...prev,
-          activityRecords: {
-            ...prev.activityRecords,
-            [key]: {
-              childId: targetChildId,
-              activityId,
-              isTried: existing?.isTried ?? false,
-              isFavorite: !existing?.isFavorite,
-              lastTriedAt: existing?.lastTriedAt,
-            },
+      const prev = stateRef.current;
+      const targetChildId = childIdOverride ?? prev.activeChildId;
+      if (!targetChildId) return;
+      const key = makeActivityKey(targetChildId, activityId);
+      const existing = prev.activityRecords[key];
+      const nextFav = !existing?.isFavorite;
+      const next: PlayPathState = {
+        ...prev,
+        activityRecords: {
+          ...prev.activityRecords,
+          [key]: {
+            childId: targetChildId,
+            activityId,
+            isTried: existing?.isTried ?? false,
+            isFavorite: nextFav,
+            lastTriedAt: existing?.lastTriedAt,
           },
-        };
+        },
+      };
+      stateRef.current = next;
+      setState(next);
+      void savePlayPathState(next);
+      const actMeta = getActivityById(activityId);
+      void upsertActivityRemote({
+        childId: targetChildId,
+        activityId,
+        isTried: existing?.isTried ?? false,
+        isFavorite: nextFav,
+        durationMinutes: actMeta?.durationMinutes,
+        domain: actMeta?.domain,
+        title: actMeta?.title,
       });
     },
-    [persist]
+    []
   );
 
   const addObservation = useCallback(
@@ -463,27 +508,26 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       const targetChildId = childIdOverride ?? prev.activeChildId;
       if (!targetChildId) return;
       const nowIso = new Date().toISOString();
+      const newObservation = {
+        id: `obs-${Date.now()}`,
+        childId: targetChildId,
+        type,
+        title: title.trim(),
+        note: note.trim(),
+        observedDate: observedDate?.trim() || nowIso.slice(0, 10),
+        photoUri,
+        domain,
+        createdAt: nowIso,
+      };
       const next: PlayPathState = {
         ...prev,
-        observations: [
-          {
-            id: `obs-${Date.now()}`,
-            childId: targetChildId,
-            type,
-            title: title.trim(),
-            note: note.trim(),
-            observedDate: observedDate?.trim() || nowIso.slice(0, 10),
-            photoUri,
-            domain,
-            createdAt: nowIso,
-          },
-          ...prev.observations,
-        ],
+        observations: [newObservation, ...prev.observations],
       };
 
       stateRef.current = next;
       setState(next);
       void savePlayPathState(next);
+      void createObservationRemote(newObservation);
 
       announceRewardsIfChanged(prev, next, targetChildId, null);
     },
@@ -502,6 +546,9 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
         domain?: DevelopmentDomain;
       }
     ) => {
+      const existingObs = stateRef.current.observations.find(
+        (o) => o.id === observationId
+      );
       persist((prev) => ({
         ...prev,
         observations: prev.observations.map((obs) =>
@@ -519,16 +566,25 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
             : obs
         ),
       }));
+      if (existingObs) {
+        void updateObservationRemote(existingObs.childId, observationId, updates);
+      }
     },
     [persist]
   );
 
   const deleteObservation = useCallback(
     (observationId: string) => {
+      const existingObs = stateRef.current.observations.find(
+        (o) => o.id === observationId
+      );
       persist((prev) => ({
         ...prev,
         observations: prev.observations.filter((o) => o.id !== observationId),
       }));
+      if (existingObs) {
+        void deleteObservationRemote(existingObs.childId, observationId);
+      }
     },
     [persist]
   );
