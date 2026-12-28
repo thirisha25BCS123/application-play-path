@@ -8,6 +8,7 @@ export const DEFAULT_STATE: PlayPathState = {
   activeChildId: null,
   milestoneRecords: {},
   activityRecords: {},
+  observations: [],
   themeMode: 'system',
   hasCompletedOnboarding: false,
   userEmail: null,
@@ -23,6 +24,7 @@ export async function loadPlayPathState(): Promise<PlayPathState> {
       activeChildId: parsed.activeChildId ?? null,
       milestoneRecords: parsed.milestoneRecords ?? {},
       activityRecords: parsed.activityRecords ?? {},
+      observations: Array.isArray(parsed.observations) ? parsed.observations : [],
       themeMode:
         parsed.themeMode === 'light' || parsed.themeMode === 'dark'
           ? parsed.themeMode

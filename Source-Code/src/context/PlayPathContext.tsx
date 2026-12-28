@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import {
   ChildProfile,
+  DevelopmentDomain,
   MilestoneStatus,
   PlayPathState,
 } from '../types/models';
@@ -56,6 +57,14 @@ interface PlayPathContextValue {
   ) => void;
   toggleActivityTried: (activityId: string, childIdOverride?: string) => void;
   toggleActivityFavorite: (activityId: string, childIdOverride?: string) => void;
+  addObservation: (
+    title: string,
+    note: string,
+    type: 'observation' | 'development_update',
+    domain?: DevelopmentDomain,
+    childIdOverride?: string
+  ) => void;
+  deleteObservation: (observationId: string) => void;
   setThemeMode: (mode: 'system' | 'light' | 'dark') => void;
   completeOnboarding: (email?: string | null) => void;
   resetOnboarding: () => void;
@@ -170,6 +179,9 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
             ([key]) => !key.startsWith(prefix)
           )
         );
+        const observations = prev.observations.filter(
+          (o) => o.childId !== childId
+        );
 
         return {
           ...prev,
@@ -177,6 +189,7 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
           activeChildId,
           milestoneRecords,
           activityRecords,
+          observations,
         };
       });
     },
@@ -308,6 +321,47 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
     [persist]
   );
 
+  const addObservation = useCallback(
+    (
+      title: string,
+      note: string,
+      type: 'observation' | 'development_update',
+      domain?: DevelopmentDomain,
+      childIdOverride?: string
+    ) => {
+      persist((prev) => {
+        const targetChildId = childIdOverride ?? prev.activeChildId;
+        if (!targetChildId) return prev;
+        return {
+          ...prev,
+          observations: [
+            {
+              id: `obs-${Date.now()}`,
+              childId: targetChildId,
+              type,
+              title: title.trim(),
+              note: note.trim(),
+              domain,
+              createdAt: new Date().toISOString(),
+            },
+            ...prev.observations,
+          ],
+        };
+      });
+    },
+    [persist]
+  );
+
+  const deleteObservation = useCallback(
+    (observationId: string) => {
+      persist((prev) => ({
+        ...prev,
+        observations: prev.observations.filter((o) => o.id !== observationId),
+      }));
+    },
+    [persist]
+  );
+
   const setThemeMode = useCallback(
     (themeMode: 'system' | 'light' | 'dark') => {
       persist((prev) => ({ ...prev, themeMode }));
@@ -354,6 +408,8 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       setMilestoneStatus,
       toggleActivityTried,
       toggleActivityFavorite,
+      addObservation,
+      deleteObservation,
       setThemeMode,
       completeOnboarding,
       resetOnboarding,
@@ -372,6 +428,8 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       setMilestoneStatus,
       toggleActivityTried,
       toggleActivityFavorite,
+      addObservation,
+      deleteObservation,
       setThemeMode,
       completeOnboarding,
       resetOnboarding,

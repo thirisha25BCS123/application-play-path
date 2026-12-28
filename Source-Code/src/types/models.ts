@@ -89,11 +89,28 @@ export interface DomainProgress {
   completionPercent: number;
 }
 
+export type TimelineEventType =
+  | 'milestone'
+  | 'observation'
+  | 'activity'
+  | 'development_update';
+
+export interface ParentObservation {
+  id: string;
+  childId: string;
+  type: 'observation' | 'development_update';
+  title: string;
+  note: string;
+  domain?: DevelopmentDomain;
+  createdAt: string; // ISO timestamp
+}
+
 export interface PlayPathState {
   children: ChildProfile[];
   activeChildId: string | null;
   milestoneRecords: Record<string, MilestoneRecord>; // key: `${childId}:${milestoneId}`
   activityRecords: Record<string, ActivityRecord>;   // key: `${childId}:${activityId}`
+  observations: ParentObservation[];
   themeMode: 'system' | 'light' | 'dark';
   hasCompletedOnboarding: boolean;
   userEmail: string | null;

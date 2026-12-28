@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { TabParamList } from './types';
 import { HomeScreen } from '../screens/HomeScreen';
 import { MilestonesScreen } from '../screens/MilestonesScreen';
+import { TimelineScreen } from '../screens/TimelineScreen';
 import { ActivitiesScreen } from '../screens/ActivitiesScreen';
 import { ReportsScreen } from '../screens/ReportsScreen';
 import { useTheme } from '../theme/ThemeContext';
@@ -29,6 +30,8 @@ export function TabNavigator() {
             iconName = focused ? 'home' : 'home-outline';
           } else if (route.name === 'MilestonesTab') {
             iconName = focused ? 'checkbox' : 'checkbox-outline';
+          } else if (route.name === 'TimelineTab') {
+            iconName = focused ? 'time' : 'time-outline';
           } else if (route.name === 'ActivitiesTab') {
             iconName = focused ? 'color-palette' : 'color-palette-outline';
           } else if (route.name === 'ReportsTab') {
@@ -43,6 +46,11 @@ export function TabNavigator() {
         name="MilestonesTab"
         component={MilestonesScreen}
         options={{ title: 'Milestones' }}
+      />
+      <Tab.Screen
+        name="TimelineTab"
+        component={TimelineScreen}
+        options={{ title: 'Timeline' }}
       />
       <Tab.Screen
         name="ActivitiesTab"

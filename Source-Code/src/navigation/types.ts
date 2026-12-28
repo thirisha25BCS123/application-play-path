@@ -3,6 +3,7 @@ import { DevelopmentDomain } from '../types/models';
 export type TabParamList = {
   HomeTab: undefined;
   MilestonesTab: undefined;
+  TimelineTab: undefined;
   ActivitiesTab: undefined;
   ReportsTab: undefined;
 };
