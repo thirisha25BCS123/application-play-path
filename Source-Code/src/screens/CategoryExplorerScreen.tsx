@@ -15,8 +15,8 @@ import { usePlayPath } from '../context/PlayPathContext';
 import { DOMAIN_META } from '../data/ageBands';
 import {
   getMilestones,
+  getMilestoneRecord,
   getMilestoneStatus,
-  getNextStatus,
 } from '../services/milestoneService';
 import { getActivities, makeActivityKey } from '../services/activityService';
 import { computeDomainProgress } from '../services/reportService';
@@ -88,14 +88,20 @@ export function CategoryExplorerScreen() {
           activeChild?.id ?? null,
           milestone.id
         );
+        const record = getMilestoneRecord(
+          state.milestoneRecords,
+          activeChild?.id ?? null,
+          milestone.id
+        );
         return (
           <MilestoneCard
             key={milestone.id}
             milestone={milestone}
             status={status}
-            onCycleStatus={() => {
+            record={record}
+            onSelectStatus={(nextStatus) => {
               if (!activeChild) return;
-              setMilestoneStatus(milestone.id, getNextStatus(status));
+              setMilestoneStatus(milestone.id, nextStatus);
             }}
           />
         );

@@ -10,8 +10,8 @@ import { AGE_BANDS } from '../data/ageBands';
 import { AgeBandId, DevelopmentDomain } from '../types/models';
 import {
   getMilestones,
+  getMilestoneRecord,
   getMilestoneStatus,
-  getNextStatus,
 } from '../services/milestoneService';
 
 export function MilestonesScreen() {
@@ -31,7 +31,7 @@ export function MilestonesScreen() {
         Milestones
       </Text>
       <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
-        Tap a status badge to cycle: Not Yet → Emerging → Achieved
+        Select Achieved, Emerging, or Not Yet Observed to update progress and history
       </Text>
 
       <ScrollView
@@ -112,14 +112,20 @@ export function MilestonesScreen() {
             activeChild?.id ?? null,
             milestone.id
           );
+          const record = getMilestoneRecord(
+            state.milestoneRecords,
+            activeChild?.id ?? null,
+            milestone.id
+          );
           return (
             <MilestoneCard
               key={milestone.id}
               milestone={milestone}
               status={status}
-              onCycleStatus={() => {
+              record={record}
+              onSelectStatus={(nextStatus) => {
                 if (!activeChild) return;
-                setMilestoneStatus(milestone.id, getNextStatus(status));
+                setMilestoneStatus(milestone.id, nextStatus);
               }}
             />
           );

@@ -70,7 +70,7 @@ export function ReportsScreen() {
           <ProgressCard
             key={item.domain}
             title={meta.label}
-            subtitle={`${item.achieved} achieved • ${item.emerging} emerging • ${item.notYet} not yet`}
+            subtitle={`${item.achieved} achieved • ${item.emerging} emerging • ${item.notYet} not yet observed`}
             percent={item.completionPercent}
             accentColor={meta.color}
           />

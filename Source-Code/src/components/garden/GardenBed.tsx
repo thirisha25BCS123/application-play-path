@@ -3,10 +3,14 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { GardenPlant, summarizeGarden } from '../../services/gardenService';
-import { getNextStatus } from '../../services/milestoneService';
+import {
+  formatMilestoneTimestamp,
+  MILESTONE_STATUS_META,
+  MILESTONE_STATUS_ORDER,
+} from '../../services/milestoneService';
 import { MilestoneStatus } from '../../types/models';
 import { useTheme } from '../../theme';
-import { PlayButton, PlayCard, PlayIcon, PlayText } from '../ui';
+import { PlayCard, PlayIcon, PlayText } from '../ui';
 import { GardenPlantTile } from './GardenPlantTile';
 
 interface GardenBedProps {
@@ -155,33 +159,76 @@ export function GardenBed({
                     ? 'Full Bloom (Achieved)'
                     : selectedPlant.stage === 'sprout'
                     ? 'Growing Sprout (Emerging)'
-                    : 'Planted Seed (Not Yet)'}
+                    : 'Planted Seed (Not Yet Observed)'}
                   {selectedPlant.record?.achievedDate
                     ? ` • Achieved on ${selectedPlant.record.achievedDate}`
                     : ''}
                 </PlayText>
 
-                <View style={styles.modalActions}>
-                  <PlayButton
-                    label={
-                      selectedPlant.status === 'not_yet'
-                        ? 'Water to Sprout'
-                        : selectedPlant.status === 'emerging'
-                        ? 'Bloom Flower!'
-                        : 'Reset to Seed'
-                    }
-                    leftIcon="water-outline"
-                    variant="gradient"
-                    gradient="hero"
-                    onPress={() =>
-                      onUpdateStatus(
-                        selectedPlant.milestone.id,
-                        getNextStatus(selectedPlant.status)
-                      )
-                    }
-                    style={styles.flexBtn}
-                  />
+                <View style={styles.statusSelector}>
+                  {MILESTONE_STATUS_ORDER.map((option) => {
+                    const active = selectedPlant.status === option;
+                    const color =
+                      option === 'achieved'
+                        ? theme.colors.success
+                        : option === 'emerging'
+                        ? theme.colors.warning
+                        : theme.colors.textMuted;
+                    return (
+                      <Pressable
+                        key={option}
+                        onPress={() =>
+                          onUpdateStatus(selectedPlant.milestone.id, option)
+                        }
+                        style={[
+                          styles.statusOption,
+                          {
+                            backgroundColor: active
+                              ? color
+                              : theme.colors.surfaceAlt,
+                            borderColor: active ? color : theme.colors.border,
+                            borderRadius: theme.radius.pill,
+                          },
+                        ]}
+                      >
+                        <PlayText
+                          variant="caption"
+                          color={active ? '#FFFFFF' : theme.colors.text}
+                          style={styles.statusOptionText}
+                        >
+                          {MILESTONE_STATUS_META[option].label}
+                        </PlayText>
+                      </Pressable>
+                    );
+                  })}
                 </View>
+
+                {selectedPlant.record?.history &&
+                selectedPlant.record.history.length > 0 ? (
+                  <View
+                    style={[
+                      styles.historyBox,
+                      {
+                        backgroundColor: theme.colors.surfaceAlt,
+                        borderRadius: theme.radius.sm,
+                      },
+                    ]}
+                  >
+                    <PlayText variant="label" tone="muted">
+                      Milestone History
+                    </PlayText>
+                    {selectedPlant.record.history.slice(0, 4).map((h, i) => (
+                      <View key={`${h.timestamp}-${i}`} style={styles.historyRow}>
+                        <PlayText variant="caption" style={styles.flexBtn}>
+                          {MILESTONE_STATUS_META[h.status].label}
+                        </PlayText>
+                        <PlayText variant="caption" tone="muted">
+                          {formatMilestoneTimestamp(h.timestamp)}
+                        </PlayText>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
               </PlayCard>
             ) : null}
           </Pressable>
@@ -260,6 +307,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     marginTop: 4,
+  },
+  statusSelector: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
+  },
+  statusOption: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderWidth: 1,
+  },
+  statusOptionText: {
+    fontWeight: '600',
+  },
+  historyBox: {
+    padding: 10,
+    gap: 4,
+    marginTop: 4,
+  },
+  historyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   flexBtn: {
     flex: 1,

@@ -74,7 +74,7 @@ export function buildTextReport(
     'Domain Breakdown:',
     ...domains.map(
       (d) =>
-        `- ${d.domain.toUpperCase()}: ${d.completionPercent}% (${d.achieved} achieved, ${d.emerging} emerging, ${d.notYet} not yet)`
+        `- ${d.domain.toUpperCase()}: ${d.completionPercent}% (${d.achieved} achieved, ${d.emerging} emerging, ${d.notYet} not yet observed)`
     ),
     '',
     'Note: PlayPath is an educational tracking tool and not a medical diagnosis.',

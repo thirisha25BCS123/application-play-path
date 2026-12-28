@@ -121,16 +121,28 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
         if (!prev.activeChildId) return prev;
         const key = makeMilestoneKey(prev.activeChildId, milestoneId);
         const existing = prev.milestoneRecords[key];
+        const nowIso = new Date().toISOString();
+        const prevHistory = existing?.history ?? [];
+        const nextHistory = [
+          {
+            status,
+            timestamp: nowIso,
+            note: note !== undefined ? note : existing?.note,
+          },
+          ...prevHistory,
+        ].slice(0, 25);
+
         const nextRecord = {
           childId: prev.activeChildId,
           milestoneId,
           status,
           achievedDate:
             status === 'achieved'
-              ? new Date().toISOString().slice(0, 10)
+              ? nowIso.slice(0, 10)
               : existing?.achievedDate,
           note: note !== undefined ? note : existing?.note,
-          updatedAt: new Date().toISOString(),
+          updatedAt: nowIso,
+          history: nextHistory,
         };
         void upsertMilestoneRecordToDb(nextRecord);
         return {

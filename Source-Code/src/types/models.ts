@@ -44,6 +44,12 @@ export interface Milestone {
   isRedFlagItem?: boolean;
 }
 
+export interface MilestoneHistoryEntry {
+  status: MilestoneStatus;
+  timestamp: string; // ISO timestamp
+  note?: string;
+}
+
 export interface MilestoneRecord {
   childId: string;
   milestoneId: string;
@@ -51,6 +57,7 @@ export interface MilestoneRecord {
   achievedDate?: string;
   note?: string;
   updatedAt: string;
+  history?: MilestoneHistoryEntry[];
 }
 
 export interface LearningActivity {
