@@ -30,6 +30,16 @@ import {
   upsertMilestoneRecordToDb,
 } from '../services/backend/gardenRepository';
 import {
+  clearOfflineDb,
+  enqueueSyncMutation,
+  getPendingSyncCount,
+  initOfflineDb,
+  loadEssentialDataFromSqlite,
+  saveSnapshotToSqlite,
+} from '../services/offlineDb';
+import { syncStateWithBackend } from '../services/backend/syncService';
+import { useConnectivityMonitor } from '../hooks/useConnectivityMonitor';
+import {
   createChildRemote,
   createObservationRemote,
   deleteChildRemote,
@@ -43,6 +53,11 @@ import {
 interface PlayPathContextValue {
   state: PlayPathState;
   isLoaded: boolean;
+  isOnline: boolean;
+  isSqliteActive: boolean;
+  pendingSyncCount: number;
+  lastSyncMessage: string | null;
+  syncNow: () => Promise<void>;
   activeChild: ChildProfile | null;
   gardenSyncStatus: GardenDbSyncStatus | null;
   syncActiveChildGarden: () => Promise<void>;
@@ -111,6 +126,24 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
   const [gardenSyncStatus, setGardenSyncStatus] =
     useState<GardenDbSyncStatus | null>(null);
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
+  const [isSqliteActive, setIsSqliteActive] = useState(false);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [lastSyncMessage, setLastSyncMessage] = useState<string | null>(null);
+
+  const refreshPendingSyncCount = useCallback(async () => {
+    const count = await getPendingSyncCount();
+    setPendingSyncCount(count);
+  }, []);
+
+  const syncNow = useCallback(async () => {
+    const result = await syncStateWithBackend(stateRef.current);
+    setLastSyncMessage(result.message);
+    await refreshPendingSyncCount();
+  }, [refreshPendingSyncCount]);
+
+  const { isOnline } = useConnectivityMonitor(() => {
+    void syncNow();
+  });
 
   useEffect(() => {
     stateRef.current = state;
@@ -181,21 +214,51 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
-    loadPlayPathState().then((loaded) => {
-      if (mounted) {
-        setState(loaded);
-        setIsLoaded(true);
+    (async () => {
+      const [loaded, sqliteReady] = await Promise.all([
+        loadPlayPathState(),
+        initOfflineDb(),
+      ]);
+      let hydrated = loaded;
+      if (sqliteReady) {
+        const sqliteData = await loadEssentialDataFromSqlite();
+        if (sqliteData && sqliteData.children.length > 0) {
+          hydrated = {
+            ...loaded,
+            children:
+              loaded.children.length > 0
+                ? loaded.children
+                : sqliteData.children,
+            milestoneRecords: {
+              ...sqliteData.milestoneRecords,
+              ...loaded.milestoneRecords,
+            },
+            observations:
+              loaded.observations.length > 0
+                ? loaded.observations
+                : sqliteData.observations,
+          };
+        }
       }
-    });
+      if (mounted) {
+        setIsSqliteActive(sqliteReady);
+        stateRef.current = hydrated;
+        setState(hydrated);
+        setIsLoaded(true);
+        void refreshPendingSyncCount();
+      }
+    })();
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [refreshPendingSyncCount]);
 
   const persist = useCallback((updater: (prev: PlayPathState) => PlayPathState) => {
     setState((prev) => {
       const next = updater(prev);
+      stateRef.current = next;
       void savePlayPathState(next);
+      void saveSnapshotToSqlite(next);
       return next;
     });
   }, []);
@@ -346,16 +409,23 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       stateRef.current = next;
       setState(next);
       void savePlayPathState(next);
+      void saveSnapshotToSqlite(next);
       void upsertMilestoneRecordToDb(nextRecord);
       const milestoneMeta = SEED_MILESTONES.find((m) => m.id === milestoneId);
-      void upsertMilestoneRemote({
-        childId: targetChildId,
-        milestoneId,
-        status,
-        domain: milestoneMeta?.domain,
-        title: milestoneMeta?.title,
-        note: nextRecord.note,
-      });
+      if (isOnline) {
+        void upsertMilestoneRemote({
+          childId: targetChildId,
+          milestoneId,
+          status,
+          domain: milestoneMeta?.domain,
+          title: milestoneMeta?.title,
+          note: nextRecord.note,
+        });
+      } else {
+        void enqueueSyncMutation('milestone', key, 'upsert', nextRecord).then(
+          () => refreshPendingSyncCount()
+        );
+      }
 
       if (existing?.status !== status && (status === 'achieved' || status === 'emerging')) {
         const milestone = SEED_MILESTONES.find((m) => m.id === milestoneId);
@@ -527,7 +597,16 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       stateRef.current = next;
       setState(next);
       void savePlayPathState(next);
+      void saveSnapshotToSqlite(next);
       void createObservationRemote(newObservation);
+      if (!isOnline) {
+        void enqueueSyncMutation(
+          'observation',
+          newObservation.id,
+          'upsert',
+          newObservation
+        ).then(() => refreshPendingSyncCount());
+      }
 
       announceRewardsIfChanged(prev, next, targetChildId, null);
     },
@@ -619,8 +698,11 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
   }, [persist]);
 
   const resetAllData = useCallback(async () => {
-    await clearPlayPathState();
+    await Promise.all([clearPlayPathState(), clearOfflineDb()]);
+    stateRef.current = DEFAULT_STATE;
     setState(DEFAULT_STATE);
+    setPendingSyncCount(0);
+    setLastSyncMessage(null);
   }, []);
 
   const activeChild = useMemo(
@@ -632,6 +714,11 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       isLoaded,
+      isOnline,
+      isSqliteActive,
+      pendingSyncCount,
+      lastSyncMessage,
+      syncNow,
       activeChild,
       gardenSyncStatus,
       syncActiveChildGarden,
@@ -657,6 +744,11 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
     [
       state,
       isLoaded,
+      isOnline,
+      isSqliteActive,
+      pendingSyncCount,
+      lastSyncMessage,
+      syncNow,
       activeChild,
       gardenSyncStatus,
       syncActiveChildGarden,

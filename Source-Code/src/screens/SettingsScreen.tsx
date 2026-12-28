@@ -18,6 +18,11 @@ export function SettingsScreen() {
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const {
     state,
+    isOnline,
+    isSqliteActive,
+    pendingSyncCount,
+    lastSyncMessage,
+    syncNow,
     setThemeMode,
     setReducedMotion,
     triggerCelebration,
@@ -27,8 +32,8 @@ export function SettingsScreen() {
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
   const handleSyncCheck = async () => {
-    const res = await syncStateWithBackend(state);
-    setSyncMessage(res.message);
+    await syncNow();
+    setSyncMessage(null);
   };
 
   const handleReplayOnboarding = () => {
@@ -149,19 +154,24 @@ export function SettingsScreen() {
       </PlayCard>
 
       <PlayCard variant="surface" shadow="sm">
-        <PlayText variant="subheading">Backend Sync (FastAPI + Supabase)</PlayText>
+        <PlayText variant="subheading">Offline Storage & Sync</PlayText>
         <PlayText variant="caption" tone="muted">
-          PlayPath works offline-first using local storage. Configure EXPO_PUBLIC_API_BASE_URL and Supabase keys in .env to enable cloud sync.
+          Storage: {isSqliteActive ? 'SQLite + AsyncStorage (Native)' : 'AsyncStorage (Web fallback)'}
+          {' • '}Network: {isOnline ? 'Online' : 'Offline'}
+          {' • '}Queued changes: {pendingSyncCount}
+        </PlayText>
+        <PlayText variant="caption" tone="muted">
+          Changes save locally first and automatically sync with FastAPI + Supabase when connectivity returns.
         </PlayText>
         <PlayButton
-          label="Test Backend Sync"
-          onPress={handleSyncCheck}
+          label="Sync Now"
+          onPress={() => void handleSyncCheck()}
           variant="primary"
           size="md"
           fullWidth
         />
-        {syncMessage ? (
-          <PlayText variant="caption">{syncMessage}</PlayText>
+        {lastSyncMessage || syncMessage ? (
+          <PlayText variant="caption">{lastSyncMessage ?? syncMessage}</PlayText>
         ) : null}
       </PlayCard>
 
