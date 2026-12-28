@@ -1,4 +1,5 @@
 import React from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import {
   DarkTheme as NavDarkTheme,
   DefaultTheme as NavLightTheme,
@@ -7,15 +8,20 @@ import {
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootStackParamList } from './types';
 import { TabNavigator } from './TabNavigator';
+import { OnboardingScreen } from '../screens/OnboardingScreen';
+import { LoginScreen } from '../screens/LoginScreen';
+import { RegisterScreen } from '../screens/RegisterScreen';
 import { ProfilesScreen } from '../screens/ProfilesScreen';
 import { ActivityDetailScreen } from '../screens/ActivityDetailScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
+import { usePlayPath } from '../context/PlayPathContext';
 import { useTheme } from '../theme/ThemeContext';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
   const theme = useTheme();
+  const { state, isLoaded } = usePlayPath();
   const baseTheme = theme.isDark ? NavDarkTheme : NavLightTheme;
 
   const navTheme = {
@@ -30,19 +36,51 @@ export function RootNavigator() {
     },
   };
 
+  if (!isLoaded) {
+    return (
+      <View
+        style={[
+          styles.loading,
+          { backgroundColor: theme.colors.background },
+        ]}
+      >
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+      </View>
+    );
+  }
+
   return (
     <NavigationContainer theme={navTheme}>
       <Stack.Navigator
+        initialRouteName={
+          state.hasCompletedOnboarding ? 'MainTabs' : 'Onboarding'
+        }
         screenOptions={{
           headerStyle: { backgroundColor: theme.colors.surface },
           headerTintColor: theme.colors.text,
           headerShadowVisible: false,
+          animation: 'slide_from_right',
         }}
       >
         <Stack.Screen
+          name="Onboarding"
+          component={OnboardingScreen}
+          options={{ headerShown: false, animation: 'fade' }}
+        />
+        <Stack.Screen
+          name="Login"
+          component={LoginScreen}
+          options={{ title: 'Log In' }}
+        />
+        <Stack.Screen
+          name="Register"
+          component={RegisterScreen}
+          options={{ title: 'Create Account' }}
+        />
+        <Stack.Screen
           name="MainTabs"
           component={TabNavigator}
-          options={{ headerShown: false }}
+          options={{ headerShown: false, animation: 'fade' }}
         />
         <Stack.Screen
           name="Profiles"
@@ -63,3 +101,11 @@ export function RootNavigator() {
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  loading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

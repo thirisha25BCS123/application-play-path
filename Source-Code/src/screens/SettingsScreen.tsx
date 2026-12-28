@@ -1,15 +1,21 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ScreenContainer } from '../components/ScreenContainer';
+import { PlayButton, PlayCard, PlayText } from '../components/ui';
 import { usePlayPath } from '../context/PlayPathContext';
 import { useTheme } from '../theme/ThemeContext';
 import { syncStateWithBackend } from '../services/backend/syncService';
+import { RootStackParamList } from '../navigation/types';
 
 const THEME_MODES: Array<'system' | 'light' | 'dark'> = ['system', 'light', 'dark'];
 
 export function SettingsScreen() {
   const theme = useTheme();
-  const { state, setThemeMode, resetAllData } = usePlayPath();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { state, setThemeMode, resetOnboarding, resetAllData } = usePlayPath();
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
   const handleSyncCheck = async () => {
@@ -17,21 +23,40 @@ export function SettingsScreen() {
     setSyncMessage(res.message);
   };
 
+  const handleReplayOnboarding = () => {
+    resetOnboarding();
+    navigation.reset({ index: 0, routes: [{ name: 'Onboarding' }] });
+  };
+
   return (
     <ScreenContainer>
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-            borderRadius: theme.radius.lg,
-          },
-        ]}
-      >
-        <Text style={[theme.typography.subheading, { color: theme.colors.text }]}>
-          Appearance
-        </Text>
+      <PlayCard variant="surface" shadow="sm">
+        <PlayText variant="subheading">Account & Onboarding</PlayText>
+        <PlayText variant="caption" tone="muted">
+          {state.userEmail
+            ? `Signed in as ${state.userEmail}`
+            : 'Using offline guest mode'}
+        </PlayText>
+        <View style={styles.row}>
+          <PlayButton
+            label={state.userEmail ? 'Switch Account' : 'Log In / Register'}
+            onPress={() => navigation.navigate('Login')}
+            variant="soft"
+            size="sm"
+            style={styles.flexBtn}
+          />
+          <PlayButton
+            label="Replay Intro"
+            onPress={handleReplayOnboarding}
+            variant="outline"
+            size="sm"
+            style={styles.flexBtn}
+          />
+        </View>
+      </PlayCard>
+
+      <PlayCard variant="surface" shadow="sm">
+        <PlayText variant="subheading">Appearance</PlayText>
         <View style={styles.row}>
           {THEME_MODES.map((mode) => {
             const active = state.themeMode === mode;
@@ -49,89 +74,51 @@ export function SettingsScreen() {
                   },
                 ]}
               >
-                <Text
-                  style={[
-                    theme.typography.label,
-                    { color: active ? '#FFFFFF' : theme.colors.text },
-                  ]}
+                <PlayText
+                  variant="label"
+                  color={active ? theme.colors.onPrimary : theme.colors.text}
                 >
                   {mode.toUpperCase()}
-                </Text>
+                </PlayText>
               </Pressable>
             );
           })}
         </View>
-      </View>
+      </PlayCard>
 
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-            borderRadius: theme.radius.lg,
-          },
-        ]}
-      >
-        <Text style={[theme.typography.subheading, { color: theme.colors.text }]}>
-          Backend Sync (FastAPI + Supabase)
-        </Text>
-        <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
+      <PlayCard variant="surface" shadow="sm">
+        <PlayText variant="subheading">Backend Sync (FastAPI + Supabase)</PlayText>
+        <PlayText variant="caption" tone="muted">
           PlayPath works offline-first using local storage. Configure EXPO_PUBLIC_API_BASE_URL and Supabase keys in .env to enable cloud sync.
-        </Text>
-        <Pressable
+        </PlayText>
+        <PlayButton
+          label="Test Backend Sync"
           onPress={handleSyncCheck}
-          style={[
-            styles.btn,
-            { backgroundColor: theme.colors.primary, borderRadius: theme.radius.pill },
-          ]}
-        >
-          <Text style={[theme.typography.label, { color: '#FFFFFF' }]}>
-            Test Backend Sync
-          </Text>
-        </Pressable>
+          variant="primary"
+          size="md"
+          fullWidth
+        />
         {syncMessage ? (
-          <Text style={[theme.typography.caption, { color: theme.colors.text }]}>
-            {syncMessage}
-          </Text>
+          <PlayText variant="caption">{syncMessage}</PlayText>
         ) : null}
-      </View>
+      </PlayCard>
 
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-            borderRadius: theme.radius.lg,
-          },
-        ]}
-      >
-        <Text style={[theme.typography.subheading, { color: theme.colors.text }]}>
-          Local Data
-        </Text>
-        <Pressable
+      <PlayCard variant="surface" shadow="sm">
+        <PlayText variant="subheading">Local Data</PlayText>
+        <PlayButton
+          label="Reset All Local Data"
           onPress={() => void resetAllData()}
-          style={[
-            styles.btn,
-            {
-              backgroundColor: theme.colors.dangerSoft,
-              borderRadius: theme.radius.pill,
-            },
-          ]}
-        >
-          <Text style={[theme.typography.label, { color: theme.colors.danger }]}>
-            Reset All Local Data
-          </Text>
-        </Pressable>
-      </View>
+          variant="soft"
+          size="md"
+          fullWidth
+        />
+      </PlayCard>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 16, borderWidth: 1, gap: 10 },
-  row: { flexDirection: 'row', gap: 8 },
+  row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   chip: { paddingHorizontal: 14, paddingVertical: 8 },
-  btn: { paddingVertical: 12, alignItems: 'center' },
+  flexBtn: { flex: 1 },
 });
