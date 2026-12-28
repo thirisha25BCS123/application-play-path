@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -16,6 +17,8 @@ interface PlayInputProps extends TextInputProps {
   error?: string | null;
   leftIcon?: keyof typeof Ionicons.glyphMap;
   rightIcon?: keyof typeof Ionicons.glyphMap;
+  onRightIconPress?: () => void;
+  rightIconAccessibilityLabel?: string;
   containerStyle?: ViewStyle;
 }
 
@@ -25,6 +28,8 @@ export function PlayInput({
   error,
   leftIcon,
   rightIcon,
+  onRightIconPress,
+  rightIconAccessibilityLabel,
   containerStyle,
   style,
   onFocus,
@@ -87,11 +92,26 @@ export function PlayInput({
         />
 
         {rightIcon ? (
-          <Ionicons
-            name={rightIcon}
-            size={18}
-            color={theme.colors.textMuted}
-          />
+          onRightIconPress ? (
+            <Pressable
+              onPress={onRightIconPress}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={rightIconAccessibilityLabel}
+            >
+              <Ionicons
+                name={rightIcon}
+                size={18}
+                color={theme.colors.textMuted}
+              />
+            </Pressable>
+          ) : (
+            <Ionicons
+              name={rightIcon}
+              size={18}
+              color={theme.colors.textMuted}
+            />
+          )
         ) : null}
       </View>
 

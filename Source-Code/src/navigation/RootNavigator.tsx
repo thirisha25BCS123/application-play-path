@@ -11,6 +11,7 @@ import { TabNavigator } from './TabNavigator';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { RegisterScreen } from '../screens/RegisterScreen';
+import { ForgotPasswordScreen } from '../screens/ForgotPasswordScreen';
 import { ProfilesScreen } from '../screens/ProfilesScreen';
 import { ActivityDetailScreen } from '../screens/ActivityDetailScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
@@ -76,6 +77,11 @@ export function RootNavigator() {
           name="Register"
           component={RegisterScreen}
           options={{ title: 'Create Account' }}
+        />
+        <Stack.Screen
+          name="ForgotPassword"
+          component={ForgotPasswordScreen}
+          options={{ title: 'Reset Password' }}
         />
         <Stack.Screen
           name="MainTabs"
