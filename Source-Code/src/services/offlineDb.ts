@@ -6,6 +6,7 @@ import {
   ParentObservation,
   PlayPathState,
 } from '../types/models';
+import { openNativeSqliteDb, SqliteDbLike } from './sqliteLoader';
 
 export type SyncEntityType = 'child' | 'milestone' | 'observation' | 'activity';
 export type SyncAction = 'upsert' | 'delete';
@@ -21,12 +22,6 @@ export interface SyncQueueItem {
 
 const WEB_QUEUE_KEY = 'playpath.sync_queue.v1';
 
-interface SqliteDbLike {
-  execAsync(sql: string): Promise<void>;
-  runAsync(sql: string, params?: unknown[]): Promise<{ lastInsertRowId?: number }>;
-  getAllAsync<T>(sql: string, params?: unknown[]): Promise<T[]>;
-}
-
 let dbPromise: Promise<SqliteDbLike | null> | null = null;
 
 async function getDb(): Promise<SqliteDbLike | null> {
@@ -36,10 +31,8 @@ async function getDb(): Promise<SqliteDbLike | null> {
   if (!dbPromise) {
     dbPromise = (async () => {
       try {
-        const SQLite = await import('expo-sqlite');
-        const db = (await SQLite.openDatabaseAsync(
-          'playpath_offline.db'
-        )) as unknown as SqliteDbLike;
+        const db = await openNativeSqliteDb();
+        if (!db) return null;
 
         await db.execAsync(`
           PRAGMA journal_mode = WAL;
