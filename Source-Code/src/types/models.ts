@@ -66,6 +66,7 @@ export interface LearningActivity {
   ageBand: AgeBandId;
   domain: DevelopmentDomain;
   title: string;
+  description: string;
   durationMinutes: number;
   materials: string[];
   steps: string[];

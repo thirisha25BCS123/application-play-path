@@ -1,9 +1,11 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { DOMAIN_META } from '../data/ageBands';
 import { LearningActivity } from '../types/models';
-import { useTheme } from '../theme/ThemeContext';
+import { useTheme } from '../theme';
+import { ActivityIllustration } from './activities/ActivityIllustration';
+import { PlayCard, PlayText } from './ui';
 
 interface ActivityCardProps {
   activity: LearningActivity;
@@ -24,50 +26,71 @@ export function ActivityCard({
   const domain = DOMAIN_META[activity.domain];
 
   return (
-    <Pressable
-      onPress={onPress}
-      style={[
-        styles.card,
-        {
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border,
-          borderRadius: theme.radius.md,
-        },
-      ]}
-    >
-      <View style={styles.headerRow}>
-        <Text style={[theme.typography.label, { color: domain.color }]}>
-          {domain.shortLabel.toUpperCase()} • {activity.ageBand} • {activity.durationMinutes} min
-        </Text>
-        <Pressable onPress={onToggleFavorite} hitSlop={8}>
-          <Ionicons
-            name={isFavorite ? 'heart' : 'heart-outline'}
-            size={20}
-            color={isFavorite ? '#D9467A' : theme.colors.textMuted}
-          />
-        </Pressable>
-      </View>
+    <PlayCard variant="surface" shadow="sm" padding={14} onPress={onPress}>
+      <View style={styles.row}>
+        <ActivityIllustration domain={activity.domain} size="sm" />
 
-      <Text style={[theme.typography.subheading, { color: theme.colors.text }]}>
-        {activity.title}
-      </Text>
-      <Text style={[theme.typography.body, { color: theme.colors.textMuted }]}>
-        {activity.benefit}
-      </Text>
-      {isTried ? (
-        <Text style={[theme.typography.caption, { color: theme.colors.success }]}>
-          Marked as tried
-        </Text>
-      ) : null}
-    </Pressable>
+        <View style={styles.content}>
+          <View style={styles.headerRow}>
+            <PlayText variant="label" color={domain.color} style={styles.meta}>
+              {domain.shortLabel.toUpperCase()} • {activity.ageBand} •{' '}
+              {activity.durationMinutes} min
+            </PlayText>
+            <Pressable onPress={onToggleFavorite} hitSlop={8}>
+              <Ionicons
+                name={isFavorite ? 'heart' : 'heart-outline'}
+                size={20}
+                color={isFavorite ? '#B85D82' : theme.colors.textMuted}
+              />
+            </Pressable>
+          </View>
+
+          <PlayText variant="subheading">{activity.title}</PlayText>
+          <PlayText variant="body" tone="muted" numberOfLines={2}>
+            {activity.description}
+          </PlayText>
+
+          <View style={styles.footerRow}>
+            <PlayText variant="caption" tone="subtle">
+              {activity.materials.length} material
+              {activity.materials.length === 1 ? '' : 's'} •{' '}
+              {activity.steps.length} steps
+            </PlayText>
+            {isTried ? (
+              <PlayText variant="caption" tone="success">
+                Tried ✓
+              </PlayText>
+            ) : null}
+          </View>
+        </View>
+      </View>
+    </PlayCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 14, borderWidth: 1, gap: 6 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  content: {
+    flex: 1,
+    gap: 4,
+  },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
+  },
+  meta: {
+    flex: 1,
+  },
+  footerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 2,
   },
 });
