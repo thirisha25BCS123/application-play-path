@@ -8,12 +8,18 @@ import React, {
   useState,
 } from 'react';
 import {
+  CaregiverPermission,
+  CaregiverRole,
   CelebrationEvent,
   ChildProfile,
   DevelopmentDomain,
   MilestoneStatus,
   PlayPathState,
+  PrivacySettings,
+  ReminderFrequency,
+  ReminderKind,
 } from '../types/models';
+import { ROLE_PERMISSION_PRESETS } from '../services/privacyService';
 import {
   clearPlayPathState,
   DEFAULT_STATE,
@@ -107,6 +113,23 @@ interface PlayPathContextValue {
     }
   ) => void;
   deleteObservation: (observationId: string) => void;
+  addReminder: (
+    kind: ReminderKind,
+    title: string,
+    scheduledDate: string,
+    scheduledTime: string,
+    frequency: ReminderFrequency,
+    childIdOverride?: string
+  ) => void;
+  toggleReminder: (reminderId: string) => void;
+  deleteReminder: (reminderId: string) => void;
+  addCaregiver: (name: string, email: string, role: CaregiverRole) => void;
+  updateCaregiver: (
+    caregiverId: string,
+    updates: Partial<Omit<CaregiverPermission, 'id' | 'createdAt'>>
+  ) => void;
+  deleteCaregiver: (caregiverId: string) => void;
+  updatePrivacySettings: (updates: Partial<PrivacySettings>) => void;
   setThemeMode: (mode: 'system' | 'light' | 'dark') => void;
   setReducedMotion: (mode: 'system' | 'on' | 'off') => void;
   celebration: CelebrationEvent | null;
@@ -347,6 +370,7 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
         const observations = prev.observations.filter(
           (o) => o.childId !== childId
         );
+        const reminders = prev.reminders.filter((r) => r.childId !== childId);
 
         return {
           ...prev,
@@ -355,6 +379,7 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
           milestoneRecords,
           activityRecords,
           observations,
+          reminders,
         };
       });
       void deleteChildRemote(childId);
@@ -668,6 +693,124 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
     [persist]
   );
 
+  const addReminder = useCallback(
+    (
+      kind: ReminderKind,
+      title: string,
+      scheduledDate: string,
+      scheduledTime: string,
+      frequency: ReminderFrequency,
+      childIdOverride?: string
+    ) => {
+      persist((prev) => {
+        const targetChildId = childIdOverride ?? prev.activeChildId;
+        if (!targetChildId) return prev;
+        return {
+          ...prev,
+          reminders: [
+            {
+              id: `rem-${Date.now()}`,
+              childId: targetChildId,
+              kind,
+              title: title.trim(),
+              scheduledDate: scheduledDate.trim(),
+              scheduledTime: scheduledTime.trim(),
+              frequency,
+              enabled: true,
+              createdAt: new Date().toISOString(),
+            },
+            ...prev.reminders,
+          ],
+        };
+      });
+    },
+    [persist]
+  );
+
+  const toggleReminder = useCallback(
+    (reminderId: string) => {
+      persist((prev) => ({
+        ...prev,
+        reminders: prev.reminders.map((r) =>
+          r.id === reminderId ? { ...r, enabled: !r.enabled } : r
+        ),
+      }));
+    },
+    [persist]
+  );
+
+  const deleteReminder = useCallback(
+    (reminderId: string) => {
+      persist((prev) => ({
+        ...prev,
+        reminders: prev.reminders.filter((r) => r.id !== reminderId),
+      }));
+    },
+    [persist]
+  );
+
+  const addCaregiver = useCallback(
+    (name: string, email: string, role: CaregiverRole) => {
+      const preset = ROLE_PERMISSION_PRESETS[role];
+      persist((prev) => ({
+        ...prev,
+        caregivers: [
+          {
+            id: `cg-${Date.now()}`,
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            role,
+            canViewReports: preset.canViewReports,
+            canEditMilestones: preset.canEditMilestones,
+            canAddObservations: preset.canAddObservations,
+            canViewPhotos: preset.canViewPhotos,
+            createdAt: new Date().toISOString(),
+          },
+          ...prev.caregivers,
+        ],
+      }));
+    },
+    [persist]
+  );
+
+  const updateCaregiver = useCallback(
+    (
+      caregiverId: string,
+      updates: Partial<Omit<CaregiverPermission, 'id' | 'createdAt'>>
+    ) => {
+      persist((prev) => ({
+        ...prev,
+        caregivers: prev.caregivers.map((cg) =>
+          cg.id === caregiverId ? { ...cg, ...updates } : cg
+        ),
+      }));
+    },
+    [persist]
+  );
+
+  const deleteCaregiver = useCallback(
+    (caregiverId: string) => {
+      persist((prev) => ({
+        ...prev,
+        caregivers: prev.caregivers.filter((cg) => cg.id !== caregiverId),
+      }));
+    },
+    [persist]
+  );
+
+  const updatePrivacySettings = useCallback(
+    (updates: Partial<PrivacySettings>) => {
+      persist((prev) => ({
+        ...prev,
+        privacySettings: {
+          ...prev.privacySettings,
+          ...updates,
+        },
+      }));
+    },
+    [persist]
+  );
+
   const setThemeMode = useCallback(
     (themeMode: 'system' | 'light' | 'dark') => {
       persist((prev) => ({ ...prev, themeMode }));
@@ -732,6 +875,13 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       addObservation,
       updateObservation,
       deleteObservation,
+      addReminder,
+      toggleReminder,
+      deleteReminder,
+      addCaregiver,
+      updateCaregiver,
+      deleteCaregiver,
+      updatePrivacySettings,
       setThemeMode,
       setReducedMotion,
       celebration,
@@ -762,6 +912,13 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       addObservation,
       updateObservation,
       deleteObservation,
+      addReminder,
+      toggleReminder,
+      deleteReminder,
+      addCaregiver,
+      updateCaregiver,
+      deleteCaregiver,
+      updatePrivacySettings,
       setThemeMode,
       setReducedMotion,
       celebration,

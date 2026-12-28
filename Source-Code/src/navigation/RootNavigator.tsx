@@ -15,6 +15,7 @@ import { ForgotPasswordScreen } from '../screens/ForgotPasswordScreen';
 import { ChildDashboardScreen } from '../screens/ChildDashboardScreen';
 import { CategoryExplorerScreen } from '../screens/CategoryExplorerScreen';
 import { RewardsScreen } from '../screens/RewardsScreen';
+import { PrivacyRemindersScreen } from '../screens/PrivacyRemindersScreen';
 import { ProfilesScreen } from '../screens/ProfilesScreen';
 import { ActivityDetailScreen } from '../screens/ActivityDetailScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
@@ -105,6 +106,11 @@ export function RootNavigator() {
           name="Rewards"
           component={RewardsScreen}
           options={{ title: 'Stars & Badges' }}
+        />
+        <Stack.Screen
+          name="PrivacyReminders"
+          component={PrivacyRemindersScreen}
+          options={{ title: 'Reminders & Privacy' }}
         />
         <Stack.Screen
           name="Profiles"

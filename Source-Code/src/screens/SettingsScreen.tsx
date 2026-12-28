@@ -69,6 +69,22 @@ export function SettingsScreen() {
       </PlayCard>
 
       <PlayCard variant="surface" shadow="sm">
+        <PlayText variant="subheading">Reminders, Privacy & Caregivers</PlayText>
+        <PlayText variant="caption" tone="muted">
+          {state.reminders.length} reminder(s) • {state.caregivers.length} caregiver(s) •{' '}
+          {state.privacySettings.maskChildDobInReports ? 'DOB masked' : 'Standard privacy'}
+        </PlayText>
+        <PlayButton
+          label="Manage Reminders & Privacy"
+          leftIcon="shield-checkmark-outline"
+          variant="soft"
+          size="md"
+          onPress={() => navigation.navigate('PrivacyReminders')}
+          fullWidth
+        />
+      </PlayCard>
+
+      <PlayCard variant="surface" shadow="sm">
         <PlayText variant="subheading">Appearance</PlayText>
         <View style={styles.row}>
           {THEME_MODES.map((mode) => {

@@ -17,6 +17,7 @@ export type RootStackParamList = {
   ChildDashboard: { childId?: string } | undefined;
   CategoryExplorer: { domain: DevelopmentDomain };
   Rewards: undefined;
+  PrivacyReminders: undefined;
   Profiles: undefined;
   ActivityDetail: { activityId: string };
   Settings: undefined;

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PlayPathState } from '../types/models';
+import { DEFAULT_PRIVACY_SETTINGS } from './privacyService';
 
 const STORAGE_KEY = 'playpath.state.v1';
 
@@ -9,6 +10,9 @@ export const DEFAULT_STATE: PlayPathState = {
   milestoneRecords: {},
   activityRecords: {},
   observations: [],
+  reminders: [],
+  caregivers: [],
+  privacySettings: DEFAULT_PRIVACY_SETTINGS,
   themeMode: 'system',
   reducedMotion: 'system',
   hasCompletedOnboarding: false,
@@ -26,6 +30,12 @@ export async function loadPlayPathState(): Promise<PlayPathState> {
       milestoneRecords: parsed.milestoneRecords ?? {},
       activityRecords: parsed.activityRecords ?? {},
       observations: Array.isArray(parsed.observations) ? parsed.observations : [],
+      reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
+      caregivers: Array.isArray(parsed.caregivers) ? parsed.caregivers : [],
+      privacySettings: {
+        ...DEFAULT_PRIVACY_SETTINGS,
+        ...(parsed.privacySettings ?? {}),
+      },
       themeMode:
         parsed.themeMode === 'light' || parsed.themeMode === 'dark'
           ? parsed.themeMode

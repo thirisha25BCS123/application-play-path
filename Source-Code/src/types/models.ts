@@ -118,12 +118,52 @@ export interface CelebrationEvent {
   unlockedBadges?: string[];
 }
 
+export type ReminderKind = 'activity' | 'milestone';
+export type ReminderFrequency = 'once' | 'daily' | 'weekly';
+
+export interface ReminderItem {
+  id: string;
+  childId: string;
+  kind: ReminderKind;
+  title: string;
+  scheduledDate: string; // YYYY-MM-DD
+  scheduledTime: string; // HH:MM
+  frequency: ReminderFrequency;
+  enabled: boolean;
+  createdAt: string;
+}
+
+export type CaregiverRole = 'viewer' | 'contributor' | 'guardian';
+
+export interface CaregiverPermission {
+  id: string;
+  name: string;
+  email: string;
+  role: CaregiverRole;
+  canViewReports: boolean;
+  canEditMilestones: boolean;
+  canAddObservations: boolean;
+  canViewPhotos: boolean;
+  createdAt: string;
+}
+
+export interface PrivacySettings {
+  maskChildDobInReports: boolean;
+  hidePhotosByDefault: boolean;
+  analyticsSharingEnabled: boolean;
+  requirePinForSensitiveActions: boolean;
+  parentPinDigest: string | null;
+}
+
 export interface PlayPathState {
   children: ChildProfile[];
   activeChildId: string | null;
   milestoneRecords: Record<string, MilestoneRecord>; // key: `${childId}:${milestoneId}`
   activityRecords: Record<string, ActivityRecord>;   // key: `${childId}:${activityId}`
   observations: ParentObservation[];
+  reminders: ReminderItem[];
+  caregivers: CaregiverPermission[];
+  privacySettings: PrivacySettings;
   themeMode: 'system' | 'light' | 'dark';
   reducedMotion: 'system' | 'on' | 'off';
   hasCompletedOnboarding: boolean;
