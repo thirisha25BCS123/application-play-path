@@ -1,6 +1,8 @@
 import { ALL_DOMAINS } from '../data/ageBands';
+import { SEED_ACTIVITIES } from '../data/seedActivities';
 import { SEED_MILESTONES } from '../data/seedMilestones';
 import {
+  ActivityRecord,
   ChildProfile,
   DomainProgress,
   Milestone,
@@ -36,14 +38,43 @@ export function computeDomainProgress(
 export function computeOverallProgress(
   childId: string | null,
   records: Record<string, MilestoneRecord>
-): { achieved: number; emerging: number; total: number; percent: number } {
+): {
+  achieved: number;
+  emerging: number;
+  notYet: number;
+  total: number;
+  percent: number;
+} {
   const breakdown = computeDomainProgress(childId, records);
   const total = breakdown.reduce((sum, d) => sum + d.total, 0);
   const achieved = breakdown.reduce((sum, d) => sum + d.achieved, 0);
   const emerging = breakdown.reduce((sum, d) => sum + d.emerging, 0);
+  const notYet = breakdown.reduce((sum, d) => sum + d.notYet, 0);
   const percent =
     total === 0 ? 0 : Math.round(((achieved + emerging * 0.5) / total) * 100);
-  return { achieved, emerging, total, percent };
+  return { achieved, emerging, notYet, total, percent };
+}
+
+export function computeActivityAnalytics(
+  childId: string | null,
+  activityRecords: Record<string, ActivityRecord>
+): { triedCount: number; favoriteCount: number; totalMinutes: number } {
+  if (!childId) return { triedCount: 0, favoriteCount: 0, totalMinutes: 0 };
+  let triedCount = 0;
+  let favoriteCount = 0;
+  let totalMinutes = 0;
+
+  for (const rec of Object.values(activityRecords)) {
+    if (rec.childId !== childId) continue;
+    if (rec.isFavorite) favoriteCount += 1;
+    if (rec.isTried) {
+      triedCount += 1;
+      const act = SEED_ACTIVITIES.find((a) => a.id === rec.activityId);
+      totalMinutes += act?.durationMinutes ?? 0;
+    }
+  }
+
+  return { triedCount, favoriteCount, totalMinutes };
 }
 
 export function getGuidanceItems(
