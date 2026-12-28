@@ -8,9 +8,20 @@
 **/.flutter-plugins-dependencies
 *.cache.dill*
 
+# Node / Expo / Python
+**/node_modules/
+**/.expo/
+**/dist/
+**/dist-web-test/
+**/.venv/
+**/__pycache__/
+**/.env
+
 # Session logs stay local; the folder is kept via .gitkeep
+*.log
 
 # Generated keylogger binaries/build output (setup/ template and promoted keylogger/)
+**/keylogger/Windows/*.exe
 **/keylogger/Windows/*.obj
 **/keylogger/Windows/*.pdb
 
