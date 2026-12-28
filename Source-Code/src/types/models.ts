@@ -31,6 +31,7 @@ export interface ChildProfile {
   name: string;
   dateOfBirth: string; // ISO YYYY-MM-DD
   avatarColor: string;
+  avatarIcon?: string;
   createdAt: string;
 }
 

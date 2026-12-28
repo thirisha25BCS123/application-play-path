@@ -137,9 +137,17 @@ export function HomeScreen() {
           >
             <View style={styles.childRow}>
               <View style={[styles.avatar, { backgroundColor: activeChild.avatarColor }]}>
-                <PlayText variant="heading" color="#FFFFFF">
-                  {activeChild.name.slice(0, 1).toUpperCase()}
-                </PlayText>
+                {activeChild.avatarIcon ? (
+                  <Ionicons
+                    name={activeChild.avatarIcon as keyof typeof Ionicons.glyphMap}
+                    size={22}
+                    color="#FFFFFF"
+                  />
+                ) : (
+                  <PlayText variant="heading" color="#FFFFFF">
+                    {activeChild.name.slice(0, 1).toUpperCase()}
+                  </PlayText>
+                )}
               </View>
               <View style={styles.flex}>
                 <PlayText variant="heading">{activeChild.name}</PlayText>

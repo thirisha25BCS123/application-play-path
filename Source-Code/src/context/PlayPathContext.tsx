@@ -31,7 +31,21 @@ interface PlayPathContextValue {
   activeChild: ChildProfile | null;
   gardenSyncStatus: GardenDbSyncStatus | null;
   syncActiveChildGarden: () => Promise<void>;
-  addChild: (name: string, dateOfBirth: string, avatarColor: string) => void;
+  addChild: (
+    name: string,
+    dateOfBirth: string,
+    avatarColor: string,
+    avatarIcon?: string
+  ) => void;
+  updateChild: (
+    childId: string,
+    updates: {
+      name: string;
+      dateOfBirth: string;
+      avatarColor: string;
+      avatarIcon?: string;
+    }
+  ) => void;
   selectChild: (childId: string) => void;
   deleteChild: (childId: string) => void;
   setMilestoneStatus: (
@@ -77,18 +91,52 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addChild = useCallback(
-    (name: string, dateOfBirth: string, avatarColor: string) => {
+    (
+      name: string,
+      dateOfBirth: string,
+      avatarColor: string,
+      avatarIcon?: string
+    ) => {
       const newChild: ChildProfile = {
         id: `child-${Date.now()}`,
         name: name.trim(),
         dateOfBirth: dateOfBirth.trim(),
         avatarColor,
+        avatarIcon,
         createdAt: new Date().toISOString(),
       };
       persist((prev) => ({
         ...prev,
         children: [...prev.children, newChild],
         activeChildId: newChild.id,
+      }));
+    },
+    [persist]
+  );
+
+  const updateChild = useCallback(
+    (
+      childId: string,
+      updates: {
+        name: string;
+        dateOfBirth: string;
+        avatarColor: string;
+        avatarIcon?: string;
+      }
+    ) => {
+      persist((prev) => ({
+        ...prev,
+        children: prev.children.map((child) =>
+          child.id === childId
+            ? {
+                ...child,
+                name: updates.name.trim(),
+                dateOfBirth: updates.dateOfBirth.trim(),
+                avatarColor: updates.avatarColor,
+                avatarIcon: updates.avatarIcon,
+              }
+            : child
+        ),
       }));
     },
     [persist]
@@ -272,6 +320,7 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       gardenSyncStatus,
       syncActiveChildGarden,
       addChild,
+      updateChild,
       selectChild,
       deleteChild,
       setMilestoneStatus,
@@ -289,6 +338,7 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       gardenSyncStatus,
       syncActiveChildGarden,
       addChild,
+      updateChild,
       selectChild,
       deleteChild,
       setMilestoneStatus,

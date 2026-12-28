@@ -1,177 +1,286 @@
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ScreenContainer';
+import { EmptyState } from '../components/EmptyState';
+import {
+  PlayButton,
+  PlayCard,
+  PlayInput,
+  PlayText,
+  ResponsiveGrid,
+} from '../components/ui';
+import { ChildProfileCard } from '../components/profiles/ChildProfileCard';
 import { usePlayPath } from '../context/PlayPathContext';
-import { useTheme } from '../theme/ThemeContext';
-import { formatAgeLabel } from '../data/ageBands';
+import {
+  calculateAgeInMonths,
+  formatAgeLabel,
+  getAgeBandForMonths,
+} from '../data/ageBands';
+import { computeOverallProgress } from '../services/reportService';
+import { useTheme } from '../theme';
+import { ChildProfile } from '../types/models';
 
-const AVATAR_COLORS = ['#2E7D6B', '#3B6FD8', '#8B5CF6', '#D97706', '#D9467A'];
+const AVATAR_COLORS = ['#6B57B8', '#2C8A6E', '#C96A3B', '#2B79B8', '#B85D82'];
+const AVATAR_ICONS: Array<keyof typeof Ionicons.glyphMap> = [
+  'happy-outline',
+  'flower-outline',
+  'star-outline',
+  'paw-outline',
+  'rocket-outline',
+];
+
+function isValidIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(value);
+  return !Number.isNaN(parsed.getTime());
+}
 
 export function ProfilesScreen() {
   const theme = useTheme();
-  const { state, addChild, selectChild, deleteChild } = usePlayPath();
+  const { state, addChild, updateChild, selectChild, deleteChild } =
+    usePlayPath();
+
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [dob, setDob] = useState('2024-06-15');
   const [color, setColor] = useState(AVATAR_COLORS[0]);
+  const [icon, setIcon] = useState<keyof typeof Ionicons.glyphMap>(
+    AVATAR_ICONS[0]
+  );
   const [error, setError] = useState<string | null>(null);
 
-  const handleAdd = () => {
-    if (!name.trim()) {
-      setError('Please enter a name.');
-      return;
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob.trim())) {
-      setError('Use date format YYYY-MM-DD.');
-      return;
-    }
-    setError(null);
-    addChild(name, dob, color);
+  const liveAgePreview = useMemo(() => {
+    const trimmed = dob.trim();
+    if (!isValidIsoDate(trimmed)) return null;
+    const months = calculateAgeInMonths(trimmed);
+    const band = getAgeBandForMonths(months);
+    return `${formatAgeLabel(trimmed)} • Stage ${band.label}`;
+  }, [dob]);
+
+  const resetForm = () => {
+    setEditingId(null);
     setName('');
+    setDob('2024-06-15');
+    setColor(AVATAR_COLORS[0]);
+    setIcon(AVATAR_ICONS[0]);
+    setError(null);
+  };
+
+  const startEditing = (child: ChildProfile) => {
+    setEditingId(child.id);
+    setName(child.name);
+    setDob(child.dateOfBirth);
+    setColor(child.avatarColor);
+    setIcon(
+      (child.avatarIcon as keyof typeof Ionicons.glyphMap) ?? AVATAR_ICONS[0]
+    );
+    setError(null);
+  };
+
+  const handleSave = () => {
+    const trimmedName = name.trim();
+    const trimmedDob = dob.trim();
+
+    if (!trimmedName) {
+      setError('Please enter your child’s name.');
+      return;
+    }
+    if (!isValidIsoDate(trimmedDob)) {
+      setError('Please use a valid date in YYYY-MM-DD format.');
+      return;
+    }
+
+    setError(null);
+    if (editingId) {
+      updateChild(editingId, {
+        name: trimmedName,
+        dateOfBirth: trimmedDob,
+        avatarColor: color,
+        avatarIcon: icon,
+      });
+    } else {
+      addChild(trimmedName, trimmedDob, color, icon);
+    }
+    resetForm();
   };
 
   return (
     <ScreenContainer>
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-            borderRadius: theme.radius.lg,
-          },
-        ]}
-      >
-        <Text style={[theme.typography.heading, { color: theme.colors.text }]}>
-          Add Child Profile
-        </Text>
-        <TextInput
-          placeholder="Child's name"
-          placeholderTextColor={theme.colors.textMuted}
+      <PlayCard variant="surface" shadow="md" padding={18}>
+        <View style={styles.formHeader}>
+          <PlayText variant="heading">
+            {editingId ? 'Edit Child Profile' : 'Add Child Profile'}
+          </PlayText>
+          {editingId ? (
+            <Pressable onPress={resetForm}>
+              <PlayText variant="label" tone="muted">
+                Cancel Edit
+              </PlayText>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <PlayInput
+          label="Child's Name"
+          placeholder="e.g., Maya"
+          leftIcon="person-outline"
           value={name}
           onChangeText={setName}
-          style={[
-            styles.input,
-            {
-              color: theme.colors.text,
-              borderColor: theme.colors.border,
-              backgroundColor: theme.colors.background,
-              borderRadius: theme.radius.sm,
-            },
-          ]}
         />
-        <TextInput
-          placeholder="Date of birth (YYYY-MM-DD)"
-          placeholderTextColor={theme.colors.textMuted}
+
+        <PlayInput
+          label="Birth Date (YYYY-MM-DD)"
+          placeholder="2024-06-15"
+          leftIcon="calendar-outline"
+          helperText={
+            liveAgePreview
+              ? `Calculated age: ${liveAgePreview}`
+              : 'Enter YYYY-MM-DD to calculate age automatically'
+          }
           value={dob}
           onChangeText={setDob}
-          style={[
-            styles.input,
-            {
-              color: theme.colors.text,
-              borderColor: theme.colors.border,
-              backgroundColor: theme.colors.background,
-              borderRadius: theme.radius.sm,
-            },
-          ]}
         />
-        <View style={styles.colorRow}>
-          {AVATAR_COLORS.map((c) => (
-            <Pressable
-              key={c}
-              onPress={() => setColor(c)}
-              style={[
-                styles.swatch,
-                {
-                  backgroundColor: c,
-                  borderWidth: color === c ? 3 : 0,
-                  borderColor: theme.colors.text,
-                },
-              ]}
-            />
-          ))}
+
+        <View style={styles.pickerGroup}>
+          <PlayText variant="label">Avatar Color</PlayText>
+          <View style={styles.swatchRow}>
+            {AVATAR_COLORS.map((c) => (
+              <Pressable
+                key={c}
+                onPress={() => setColor(c)}
+                style={[
+                  styles.swatch,
+                  {
+                    backgroundColor: c,
+                    borderWidth: color === c ? 3 : 0,
+                    borderColor: theme.colors.text,
+                  },
+                ]}
+              />
+            ))}
+          </View>
         </View>
+
+        <View style={styles.pickerGroup}>
+          <PlayText variant="label">Avatar Icon</PlayText>
+          <View style={styles.swatchRow}>
+            {AVATAR_ICONS.map((ic) => {
+              const selected = icon === ic;
+              return (
+                <Pressable
+                  key={ic}
+                  onPress={() => setIcon(ic)}
+                  style={[
+                    styles.iconOption,
+                    {
+                      backgroundColor: selected
+                        ? color
+                        : theme.colors.surfaceAlt,
+                      borderColor: selected ? color : theme.colors.border,
+                      borderRadius: theme.radius.pill,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={ic}
+                    size={20}
+                    color={selected ? '#FFFFFF' : theme.colors.textMuted}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
         {error ? (
-          <Text style={[theme.typography.caption, { color: theme.colors.danger }]}>
+          <PlayText variant="caption" tone="danger">
             {error}
-          </Text>
+          </PlayText>
         ) : null}
-        <Pressable
-          onPress={handleAdd}
-          style={[
-            styles.addBtn,
-            { backgroundColor: theme.colors.primary, borderRadius: theme.radius.pill },
-          ]}
-        >
-          <Text style={[theme.typography.label, { color: '#FFFFFF' }]}>
-            Save Profile
-          </Text>
-        </Pressable>
+
+        <PlayButton
+          label={editingId ? 'Save Changes' : 'Add Child Profile'}
+          onPress={handleSave}
+          variant="gradient"
+          gradient="hero"
+          size="lg"
+          leftIcon={editingId ? 'checkmark-outline' : 'add-circle-outline'}
+          fullWidth
+        />
+      </PlayCard>
+
+      <View style={styles.listHeader}>
+        <PlayText variant="heading">
+          Children ({state.children.length})
+        </PlayText>
+        <PlayText variant="caption" tone="muted">
+          Tap a profile card to switch the active garden
+        </PlayText>
       </View>
 
-      {state.children.map((child) => {
-        const active = state.activeChildId === child.id;
-        return (
-          <View
-            key={child.id}
-            style={[
-              styles.profileRow,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: active ? theme.colors.primary : theme.colors.border,
-                borderRadius: theme.radius.md,
-              },
-            ]}
-          >
-            <Pressable
-              onPress={() => selectChild(child.id)}
-              style={styles.profileInfo}
-            >
-              <View style={[styles.avatar, { backgroundColor: child.avatarColor }]}>
-                <Text style={styles.avatarText}>
-                  {child.name.slice(0, 1).toUpperCase()}
-                </Text>
-              </View>
-              <View>
-                <Text style={[theme.typography.subheading, { color: theme.colors.text }]}>
-                  {child.name} {active ? '(Active)' : ''}
-                </Text>
-                <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
-                  DOB: {child.dateOfBirth} • {formatAgeLabel(child.dateOfBirth)}
-                </Text>
-              </View>
-            </Pressable>
-            <Pressable onPress={() => deleteChild(child.id)}>
-              <Text style={[theme.typography.label, { color: theme.colors.danger }]}>
-                Remove
-              </Text>
-            </Pressable>
-          </View>
-        );
-      })}
+      {state.children.length === 0 ? (
+        <EmptyState
+          icon="people-outline"
+          title="No child profiles yet"
+          description="Add one or more children above to track each child's milestones and garden separately."
+        />
+      ) : (
+        <ResponsiveGrid maxColumns={2} gap={12}>
+          {state.children.map((child) => {
+            const overall = computeOverallProgress(
+              child.id,
+              state.milestoneRecords
+            );
+            return (
+              <ChildProfileCard
+                key={child.id}
+                child={child}
+                isActive={state.activeChildId === child.id}
+                achievedCount={overall.achieved}
+                onSelect={() => selectChild(child.id)}
+                onEdit={() => startEditing(child)}
+                onDelete={() => {
+                  if (editingId === child.id) resetForm();
+                  deleteChild(child.id);
+                }}
+              />
+            );
+          })}
+        </ResponsiveGrid>
+      )}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 16, borderWidth: 1, gap: 10 },
-  input: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
-  colorRow: { flexDirection: 'row', gap: 10 },
-  swatch: { width: 28, height: 28, borderRadius: 14 },
-  addBtn: { paddingVertical: 12, alignItems: 'center' },
-  profileRow: {
+  formHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 12,
-    borderWidth: 1,
+    alignItems: 'center',
   },
-  profileInfo: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  pickerGroup: {
+    gap: 6,
+  },
+  swatchRow: {
+    flexDirection: 'row',
+    gap: 10,
+    flexWrap: 'wrap',
+  },
+  swatch: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
+  iconOption: {
+    width: 38,
+    height: 38,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: '#FFFFFF', fontWeight: '700' },
+  listHeader: {
+    gap: 2,
+    marginTop: 4,
+  },
 });
