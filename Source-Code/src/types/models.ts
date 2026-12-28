@@ -87,4 +87,6 @@ export interface PlayPathState {
   milestoneRecords: Record<string, MilestoneRecord>; // key: `${childId}:${milestoneId}`
   activityRecords: Record<string, ActivityRecord>;   // key: `${childId}:${activityId}`
   themeMode: 'system' | 'light' | 'dark';
+  hasCompletedOnboarding: boolean;
+  userEmail: string | null;
 }

@@ -9,6 +9,8 @@ export const DEFAULT_STATE: PlayPathState = {
   milestoneRecords: {},
   activityRecords: {},
   themeMode: 'system',
+  hasCompletedOnboarding: false,
+  userEmail: null,
 };
 
 export async function loadPlayPathState(): Promise<PlayPathState> {
@@ -25,6 +27,8 @@ export async function loadPlayPathState(): Promise<PlayPathState> {
         parsed.themeMode === 'light' || parsed.themeMode === 'dark'
           ? parsed.themeMode
           : 'system',
+      hasCompletedOnboarding: Boolean(parsed.hasCompletedOnboarding),
+      userEmail: typeof parsed.userEmail === 'string' ? parsed.userEmail : null,
     };
   } catch {
     return DEFAULT_STATE;

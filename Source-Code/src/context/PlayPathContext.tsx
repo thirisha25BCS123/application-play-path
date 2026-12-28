@@ -35,6 +35,8 @@ interface PlayPathContextValue {
   toggleActivityTried: (activityId: string) => void;
   toggleActivityFavorite: (activityId: string) => void;
   setThemeMode: (mode: 'system' | 'light' | 'dark') => void;
+  completeOnboarding: (email?: string | null) => void;
+  resetOnboarding: () => void;
   resetAllData: () => Promise<void>;
 }
 
@@ -188,6 +190,21 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
     [persist]
   );
 
+  const completeOnboarding = useCallback(
+    (email?: string | null) => {
+      persist((prev) => ({
+        ...prev,
+        hasCompletedOnboarding: true,
+        userEmail: email !== undefined ? email : prev.userEmail,
+      }));
+    },
+    [persist]
+  );
+
+  const resetOnboarding = useCallback(() => {
+    persist((prev) => ({ ...prev, hasCompletedOnboarding: false }));
+  }, [persist]);
+
   const resetAllData = useCallback(async () => {
     await clearPlayPathState();
     setState(DEFAULT_STATE);
@@ -210,6 +227,8 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       toggleActivityTried,
       toggleActivityFavorite,
       setThemeMode,
+      completeOnboarding,
+      resetOnboarding,
       resetAllData,
     }),
     [
@@ -223,6 +242,8 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       toggleActivityTried,
       toggleActivityFavorite,
       setThemeMode,
+      completeOnboarding,
+      resetOnboarding,
       resetAllData,
     ]
   );
