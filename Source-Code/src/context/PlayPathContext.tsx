@@ -61,8 +61,21 @@ interface PlayPathContextValue {
     title: string,
     note: string,
     type: 'observation' | 'development_update',
+    observedDate?: string,
+    photoUri?: string,
     domain?: DevelopmentDomain,
     childIdOverride?: string
+  ) => void;
+  updateObservation: (
+    observationId: string,
+    updates: {
+      title: string;
+      note: string;
+      type: 'observation' | 'development_update';
+      observedDate: string;
+      photoUri?: string;
+      domain?: DevelopmentDomain;
+    }
   ) => void;
   deleteObservation: (observationId: string) => void;
   setThemeMode: (mode: 'system' | 'light' | 'dark') => void;
@@ -326,12 +339,15 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       title: string,
       note: string,
       type: 'observation' | 'development_update',
+      observedDate?: string,
+      photoUri?: string,
       domain?: DevelopmentDomain,
       childIdOverride?: string
     ) => {
       persist((prev) => {
         const targetChildId = childIdOverride ?? prev.activeChildId;
         if (!targetChildId) return prev;
+        const nowIso = new Date().toISOString();
         return {
           ...prev,
           observations: [
@@ -341,13 +357,48 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
               type,
               title: title.trim(),
               note: note.trim(),
+              observedDate: observedDate?.trim() || nowIso.slice(0, 10),
+              photoUri,
               domain,
-              createdAt: new Date().toISOString(),
+              createdAt: nowIso,
             },
             ...prev.observations,
           ],
         };
       });
+    },
+    [persist]
+  );
+
+  const updateObservation = useCallback(
+    (
+      observationId: string,
+      updates: {
+        title: string;
+        note: string;
+        type: 'observation' | 'development_update';
+        observedDate: string;
+        photoUri?: string;
+        domain?: DevelopmentDomain;
+      }
+    ) => {
+      persist((prev) => ({
+        ...prev,
+        observations: prev.observations.map((obs) =>
+          obs.id === observationId
+            ? {
+                ...obs,
+                title: updates.title.trim(),
+                note: updates.note.trim(),
+                type: updates.type,
+                observedDate: updates.observedDate.trim(),
+                photoUri: updates.photoUri,
+                domain: updates.domain,
+                updatedAt: new Date().toISOString(),
+              }
+            : obs
+        ),
+      }));
     },
     [persist]
   );
@@ -409,6 +460,7 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       toggleActivityTried,
       toggleActivityFavorite,
       addObservation,
+      updateObservation,
       deleteObservation,
       setThemeMode,
       completeOnboarding,
@@ -429,6 +481,7 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
       toggleActivityTried,
       toggleActivityFavorite,
       addObservation,
+      updateObservation,
       deleteObservation,
       setThemeMode,
       completeOnboarding,

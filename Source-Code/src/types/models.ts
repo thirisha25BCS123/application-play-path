@@ -102,8 +102,11 @@ export interface ParentObservation {
   type: 'observation' | 'development_update';
   title: string;
   note: string;
+  observedDate: string; // YYYY-MM-DD
+  photoUri?: string;
   domain?: DevelopmentDomain;
   createdAt: string; // ISO timestamp
+  updatedAt?: string; // ISO timestamp
 }
 
 export interface PlayPathState {

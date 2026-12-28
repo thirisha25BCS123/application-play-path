@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { EmptyState } from '../components/EmptyState';
@@ -19,7 +20,7 @@ import {
   TimelineItem,
 } from '../services/timelineService';
 import { useTheme } from '../theme';
-import { TimelineEventType } from '../types/models';
+import { ParentObservation, TimelineEventType } from '../types/models';
 import { RootStackParamList } from '../navigation/types';
 
 const DATE_FILTERS: Array<{ id: DateFilterPreset; label: string }> = [
@@ -44,24 +45,37 @@ const TYPE_ICON: Record<TimelineEventType, keyof typeof Ionicons.glyphMap> = {
   development_update: 'sparkles-outline',
 };
 
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 export function TimelineScreen() {
   const theme = useTheme();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { activeChild, state, addObservation, deleteObservation } =
-    usePlayPath();
+  const {
+    activeChild,
+    state,
+    addObservation,
+    updateObservation,
+    deleteObservation,
+  } = usePlayPath();
 
   const [dateFilter, setDateFilter] = useState<DateFilterPreset>('all');
   const [typeFilter, setTypeFilter] = useState<TimelineEventType | 'all'>('all');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
 
   const [showComposer, setShowComposer] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [obsTitle, setObsTitle] = useState('');
+  const [obsDate, setObsDate] = useState(todayIsoDate());
   const [obsNote, setObsNote] = useState('');
+  const [obsPhotoUri, setObsPhotoUri] = useState<string | undefined>(undefined);
   const [obsType, setObsType] = useState<'observation' | 'development_update'>(
     'observation'
   );
   const [obsError, setObsError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const timelineItems = useMemo(
     () =>
@@ -85,16 +99,69 @@ export function TimelineScreen() {
     ]
   );
 
-  const handleSaveObservation = () => {
-    if (!obsTitle.trim()) {
-      setObsError('Please enter a short title for this entry.');
+  const resetComposer = () => {
+    setEditingId(null);
+    setObsTitle('');
+    setObsDate(todayIsoDate());
+    setObsNote('');
+    setObsPhotoUri(undefined);
+    setObsType('observation');
+    setObsError(null);
+    setShowComposer(false);
+  };
+
+  const startEdit = (obs: ParentObservation) => {
+    setEditingId(obs.id);
+    setObsTitle(obs.title);
+    setObsDate(obs.observedDate || obs.createdAt.slice(0, 10));
+    setObsNote(obs.note);
+    setObsPhotoUri(obs.photoUri);
+    setObsType(obs.type);
+    setObsError(null);
+    setShowComposer(true);
+  };
+
+  const handlePickPhoto = async () => {
+    const permission =
+      await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setObsError('Media library permission is needed to attach a photo.');
       return;
     }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      quality: 0.75,
+    });
+    if (!result.canceled && result.assets[0]?.uri) {
+      setObsPhotoUri(result.assets[0].uri);
+      setObsError(null);
+    }
+  };
+
+  const handleSaveObservation = () => {
+    if (!obsTitle.trim()) {
+      setObsError('Please enter a short title for this observation.');
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(obsDate.trim())) {
+      setObsError('Please use date format YYYY-MM-DD.');
+      return;
+    }
+
     setObsError(null);
-    addObservation(obsTitle, obsNote, obsType);
-    setObsTitle('');
-    setObsNote('');
-    setShowComposer(false);
+    if (editingId) {
+      updateObservation(editingId, {
+        title: obsTitle,
+        note: obsNote,
+        type: obsType,
+        observedDate: obsDate,
+        photoUri: obsPhotoUri,
+      });
+    } else {
+      addObservation(obsTitle, obsNote, obsType, obsDate, obsPhotoUri);
+    }
+    resetComposer();
   };
 
   const handleItemPress = (item: TimelineItem) => {
@@ -112,7 +179,7 @@ export function TimelineScreen() {
           <PlayText variant="title">Timeline</PlayText>
           <PlayText variant="caption" tone="muted">
             {activeChild
-              ? `${activeChild.name}’s chronological growth log`
+              ? `${activeChild.name}’s chronological observations & milestones`
               : 'Select or add a child profile to view timeline'}
           </PlayText>
         </View>
@@ -122,7 +189,10 @@ export function TimelineScreen() {
             leftIcon={showComposer ? 'close' : 'add'}
             variant="soft"
             size="sm"
-            onPress={() => setShowComposer((prev) => !prev)}
+            onPress={() => {
+              if (showComposer) resetComposer();
+              else setShowComposer(true);
+            }}
           />
         ) : null}
       </View>
@@ -131,7 +201,7 @@ export function TimelineScreen() {
         <EmptyState
           icon="time-outline"
           title="No active child profile"
-          description="Add a child profile to view milestones, observations, and activities on their timeline."
+          description="Add a child profile to record observations, photos, milestones, and activities on their timeline."
           actionLabel="Add Child Profile"
           onAction={() => navigation.navigate('Profiles')}
         />
@@ -140,7 +210,7 @@ export function TimelineScreen() {
           {showComposer ? (
             <PlayCard variant="cream" shadow="sm" padding={16}>
               <PlayText variant="subheading">
-                Log Observation or Update
+                {editingId ? 'Edit Observation' : 'Record Observation or Update'}
               </PlayText>
               <View style={styles.chipRow}>
                 {(
@@ -181,22 +251,64 @@ export function TimelineScreen() {
               <PlayInput
                 label="Title"
                 placeholder="e.g., Said 'mama' clearly at breakfast"
+                leftIcon="create-outline"
                 value={obsTitle}
                 onChangeText={setObsTitle}
               />
+
               <PlayInput
-                label="Details (optional)"
-                placeholder="Add context, setting, or pediatrician notes"
+                label="Date (YYYY-MM-DD)"
+                placeholder="2026-12-28"
+                leftIcon="calendar-outline"
+                value={obsDate}
+                onChangeText={setObsDate}
+              />
+
+              <PlayInput
+                label="Notes"
+                placeholder="Add context, behaviors, or pediatrician notes"
+                multiline
+                numberOfLines={3}
                 value={obsNote}
                 onChangeText={setObsNote}
               />
+
+              <View style={styles.photoControls}>
+                <PlayButton
+                  label={obsPhotoUri ? 'Change Photo' : 'Attach Photo (Optional)'}
+                  leftIcon="image-outline"
+                  variant="outline"
+                  size="sm"
+                  onPress={() => void handlePickPhoto()}
+                />
+                {obsPhotoUri ? (
+                  <PlayButton
+                    label="Remove Photo"
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => setObsPhotoUri(undefined)}
+                  />
+                ) : null}
+              </View>
+
+              {obsPhotoUri ? (
+                <Image
+                  source={{ uri: obsPhotoUri }}
+                  style={[
+                    styles.previewImage,
+                    { borderRadius: theme.radius.md },
+                  ]}
+                />
+              ) : null}
+
               {obsError ? (
                 <PlayText variant="caption" tone="danger">
                   {obsError}
                 </PlayText>
               ) : null}
+
               <PlayButton
-                label="Save to Timeline"
+                label={editingId ? 'Save Changes' : 'Save Observation'}
                 variant="gradient"
                 gradient="hero"
                 onPress={handleSaveObservation}
@@ -301,12 +413,13 @@ export function TimelineScreen() {
             <EmptyState
               icon="calendar-outline"
               title="No entries in this date range"
-              description="Try switching to All Time or log a milestone, activity, or observation."
+              description="Try switching to All Time or record an observation, milestone, or activity."
             />
           ) : (
             <View style={styles.timelineList}>
               {timelineItems.map((item, index) => {
                 const isLast = index === timelineItems.length - 1;
+                const obs = item.observation;
                 return (
                   <View key={item.id} style={styles.timelineRow}>
                     <View style={styles.rail}>
@@ -348,7 +461,9 @@ export function TimelineScreen() {
                             {item.type.replace('_', ' ')}
                           </PlayText>
                           <PlayText variant="caption" tone="subtle">
-                            {formatMilestoneTimestamp(item.timestamp)}
+                            {obs?.observedDate
+                              ? obs.observedDate
+                              : formatMilestoneTimestamp(item.timestamp)}
                           </PlayText>
                         </View>
                         <PlayText variant="subheading">{item.title}</PlayText>
@@ -356,17 +471,71 @@ export function TimelineScreen() {
                           {item.subtitle}
                         </PlayText>
 
-                        {item.observationId ? (
-                          <Pressable
-                            onPress={() =>
-                              deleteObservation(item.observationId!)
-                            }
-                            style={styles.deleteRow}
-                          >
-                            <PlayText variant="caption" tone="danger">
-                              Remove note
-                            </PlayText>
-                          </Pressable>
+                        {obs?.photoUri ? (
+                          <Image
+                            source={{ uri: obs.photoUri }}
+                            style={[
+                              styles.cardPhoto,
+                              { borderRadius: theme.radius.md },
+                            ]}
+                          />
+                        ) : null}
+
+                        {obs ? (
+                          <View style={styles.obsActions}>
+                            <Pressable
+                              onPress={() => startEdit(obs)}
+                              style={styles.obsBtn}
+                            >
+                              <Ionicons
+                                name="create-outline"
+                                size={14}
+                                color={theme.colors.primary}
+                              />
+                              <PlayText variant="caption" tone="primary">
+                                Edit
+                              </PlayText>
+                            </Pressable>
+
+                            {confirmDeleteId === obs.id ? (
+                              <View style={styles.confirmRow}>
+                                <Pressable
+                                  onPress={() => {
+                                    setConfirmDeleteId(null);
+                                    if (editingId === obs.id) resetComposer();
+                                    deleteObservation(obs.id);
+                                  }}
+                                  style={styles.obsBtn}
+                                >
+                                  <PlayText variant="caption" tone="danger">
+                                    Confirm Delete
+                                  </PlayText>
+                                </Pressable>
+                                <Pressable
+                                  onPress={() => setConfirmDeleteId(null)}
+                                  style={styles.obsBtn}
+                                >
+                                  <PlayText variant="caption" tone="muted">
+                                    Cancel
+                                  </PlayText>
+                                </Pressable>
+                              </View>
+                            ) : (
+                              <Pressable
+                                onPress={() => setConfirmDeleteId(obs.id)}
+                                style={styles.obsBtn}
+                              >
+                                <Ionicons
+                                  name="trash-outline"
+                                  size={14}
+                                  color={theme.colors.danger}
+                                />
+                                <PlayText variant="caption" tone="danger">
+                                  Delete
+                                </PlayText>
+                              </Pressable>
+                            )}
+                          </View>
                         ) : null}
                       </PlayCard>
                     </View>
@@ -388,6 +557,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 10,
+  },
+  photoControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  previewImage: {
+    width: '100%',
+    height: 160,
+    resizeMode: 'cover',
   },
   filtersWrap: {
     gap: 8,
@@ -436,8 +616,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  deleteRow: {
-    alignSelf: 'flex-start',
-    marginTop: 2,
+  cardPhoto: {
+    width: '100%',
+    height: 150,
+    resizeMode: 'cover',
+    marginTop: 4,
+  },
+  obsActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    marginTop: 4,
+  },
+  obsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  confirmRow: {
+    flexDirection: 'row',
+    gap: 12,
   },
 });

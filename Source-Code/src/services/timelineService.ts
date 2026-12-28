@@ -22,7 +22,7 @@ export interface TimelineItem {
   domain?: DevelopmentDomain;
   accentColor: string;
   activityId?: string;
-  observationId?: string;
+  observation?: ParentObservation;
 }
 
 const DATE_WINDOW_DAYS: Record<Exclude<DateFilterPreset, 'all'>, number> = {
@@ -101,15 +101,22 @@ export function buildChildTimeline(options: {
   for (const obs of observations) {
     if (obs.childId !== child.id) continue;
     const domainMeta = obs.domain ? DOMAIN_META[obs.domain] : null;
+    const effectiveTimestamp = obs.observedDate
+      ? `${obs.observedDate}T12:00:00.000Z`
+      : obs.createdAt;
     items.push({
       id: obs.id,
       type: obs.type,
       title: obs.title,
-      subtitle: obs.note || (obs.type === 'development_update' ? 'Development update' : 'Parent observation'),
-      timestamp: obs.createdAt,
+      subtitle:
+        obs.note ||
+        (obs.type === 'development_update'
+          ? 'Development update'
+          : 'Parent observation'),
+      timestamp: effectiveTimestamp,
       domain: obs.domain,
       accentColor: domainMeta?.color ?? '#6B57B8',
-      observationId: obs.id,
+      observation: obs,
     });
   }
 
