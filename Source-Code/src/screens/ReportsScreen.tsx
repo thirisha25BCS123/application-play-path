@@ -1,10 +1,11 @@
-import React, { useMemo } from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { ProgressCard } from '../components/ProgressCard';
 import { EmptyState } from '../components/EmptyState';
+import { DomainFilterBar } from '../components/DomainFilterBar';
 import { DomainBarChart } from '../components/analytics/DomainBarChart';
 import {
   GradientBanner,
@@ -16,21 +17,41 @@ import {
 } from '../components/ui';
 import { usePlayPath } from '../context/PlayPathContext';
 import { DOMAIN_META, formatAgeLabel } from '../data/ageBands';
+import { formatMilestoneTimestamp } from '../services/milestoneService';
+import { exportReportAsPdf } from '../services/pdfExportService';
 import {
+  buildChildReportData,
+  buildReportHtml,
   buildTextReport,
   computeActivityAnalytics,
   computeDomainProgress,
   computeOverallProgress,
   getGuidanceItems,
 } from '../services/reportService';
+import { DateFilterPreset } from '../services/timelineService';
 import { useTheme } from '../theme';
+import { DevelopmentDomain } from '../types/models';
 import { RootStackParamList } from '../navigation/types';
+
+const DATE_FILTERS: Array<{ id: DateFilterPreset; label: string }> = [
+  { id: 'all', label: 'All Time' },
+  { id: '7d', label: '7 Days' },
+  { id: '30d', label: '30 Days' },
+  { id: '90d', label: '90 Days' },
+];
 
 export function ReportsScreen() {
   const theme = useTheme();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { activeChild, state } = usePlayPath();
+
+  const [dateFilter, setDateFilter] = useState<DateFilterPreset>('all');
+  const [domainFilter, setDomainFilter] = useState<DevelopmentDomain | 'all'>(
+    'all'
+  );
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
 
   const overall = useMemo(
     () =>
@@ -55,6 +76,25 @@ export function ReportsScreen() {
     [activeChild?.id, state.milestoneRecords]
   );
 
+  const reportData = useMemo(
+    () =>
+      buildChildReportData({
+        childId: activeChild?.id ?? null,
+        milestoneRecords: state.milestoneRecords,
+        activityRecords: state.activityRecords,
+        observations: state.observations,
+        filters: { dateFilter, domain: domainFilter },
+      }),
+    [
+      activeChild?.id,
+      state.milestoneRecords,
+      state.activityRecords,
+      state.observations,
+      dateFilter,
+      domainFilter,
+    ]
+  );
+
   const strongestDomain = useMemo(() => {
     if (domains.length === 0) return null;
     return [...domains].sort(
@@ -62,19 +102,42 @@ export function ReportsScreen() {
     )[0];
   }, [domains]);
 
-  const handleShare = async () => {
-    const message = buildTextReport(activeChild, state.milestoneRecords);
+  const handleShareText = async () => {
+    const message = buildTextReport(
+      activeChild,
+      state.milestoneRecords,
+      reportData
+    );
     await Share.share({ message, title: 'PlayPath Progress Report' });
+  };
+
+  const handleExportPdf = async () => {
+    if (!activeChild) return;
+    setIsExportingPdf(true);
+    setExportStatus(null);
+    const html = buildReportHtml({
+      child: activeChild,
+      overall,
+      domains,
+      reportData,
+      filters: { dateFilter, domain: domainFilter },
+    });
+    const res = await exportReportAsPdf(
+      html,
+      `PlayPath-${activeChild.name}-Report`
+    );
+    setExportStatus(res.message);
+    setIsExportingPdf(false);
   };
 
   if (!activeChild) {
     return (
       <ScreenContainer>
-        <PlayText variant="title">Analytics & Reports</PlayText>
+        <PlayText variant="title">Reports & Analytics</PlayText>
         <EmptyState
           icon="bar-chart-outline"
           title="No child profile selected"
-          description="Add a child profile to view 5-domain charts, milestone completion %, and developmental summaries."
+          description="Add a child profile to generate child-specific reports, PDF exports, and 5-domain analytics."
           actionLabel="Add Child Profile"
           onAction={() => navigation.navigate('Profiles')}
         />
@@ -91,19 +154,38 @@ export function ReportsScreen() {
     <ScreenContainer>
       <View style={styles.headerRow}>
         <View style={styles.flex}>
-          <PlayText variant="title">Analytics</PlayText>
+          <PlayText variant="title">Reports & Analytics</PlayText>
           <PlayText variant="caption" tone="muted">
             {activeChild.name} • {formatAgeLabel(activeChild.dateOfBirth)}
           </PlayText>
         </View>
-        <PlayButton
-          label="Share"
-          leftIcon="share-outline"
-          variant="soft"
-          size="sm"
-          onPress={() => void handleShare()}
-        />
+        <View style={styles.exportActions}>
+          <PlayButton
+            label="PDF"
+            leftIcon="document-text-outline"
+            variant="gradient"
+            gradient="hero"
+            size="sm"
+            loading={isExportingPdf}
+            onPress={() => void handleExportPdf()}
+          />
+          <PlayButton
+            label="Share"
+            leftIcon="share-outline"
+            variant="soft"
+            size="sm"
+            onPress={() => void handleShareText()}
+          />
+        </View>
       </View>
+
+      {exportStatus ? (
+        <PlayCard variant="mint" shadow="none" padding={12}>
+          <PlayText variant="caption" tone="success">
+            {exportStatus}
+          </PlayText>
+        </PlayCard>
+      ) : null}
 
       <GradientBanner gradient="lavenderMint" padding={20}>
         <View style={styles.heroRow}>
@@ -251,8 +333,119 @@ export function ReportsScreen() {
         </View>
       </PlayCard>
 
-      <PlayText variant="heading">Domain Breakdown</PlayText>
+      <PlayText variant="heading">Filter Report Data</PlayText>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterRow}
+      >
+        {DATE_FILTERS.map((df) => {
+          const active = dateFilter === df.id;
+          return (
+            <Pressable
+              key={df.id}
+              onPress={() => setDateFilter(df.id)}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: active
+                    ? theme.colors.primary
+                    : theme.colors.surface,
+                  borderColor: active
+                    ? theme.colors.primary
+                    : theme.colors.border,
+                  borderRadius: theme.radius.pill,
+                },
+              ]}
+            >
+              <PlayText
+                variant="label"
+                color={active ? '#FFFFFF' : theme.colors.text}
+              >
+                {df.label}
+              </PlayText>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <DomainFilterBar selected={domainFilter} onSelect={setDomainFilter} />
 
+      <PlayCard variant="mint" shadow="none" padding={16}>
+        <PlayText variant="subheading">
+          Completed Milestones ({reportData.completedMilestones.length})
+        </PlayText>
+        {reportData.completedMilestones.length === 0 ? (
+          <PlayText variant="caption" tone="muted">
+            No completed milestones match the current filter.
+          </PlayText>
+        ) : (
+          reportData.completedMilestones.map(({ milestone, record }) => (
+            <PlayText key={milestone.id} variant="body" tone="muted">
+              • {milestone.title} ({DOMAIN_META[milestone.domain].shortLabel}
+              {record.achievedDate ? ` • ${record.achievedDate}` : ''})
+            </PlayText>
+          ))
+        )}
+      </PlayCard>
+
+      <PlayCard variant="peach" shadow="none" padding={16}>
+        <PlayText variant="subheading">
+          Emerging Milestones ({reportData.emergingMilestones.length})
+        </PlayText>
+        {reportData.emergingMilestones.length === 0 ? (
+          <PlayText variant="caption" tone="muted">
+            No emerging milestones match the current filter.
+          </PlayText>
+        ) : (
+          reportData.emergingMilestones.map(({ milestone, record }) => (
+            <PlayText key={milestone.id} variant="body" tone="muted">
+              • {milestone.title} ({DOMAIN_META[milestone.domain].shortLabel} •{' '}
+              {formatMilestoneTimestamp(record.updatedAt)})
+            </PlayText>
+          ))
+        )}
+      </PlayCard>
+
+      <PlayCard variant="lavender" shadow="none" padding={16}>
+        <PlayText variant="subheading">
+          Observations ({reportData.observations.length})
+        </PlayText>
+        {reportData.observations.length === 0 ? (
+          <PlayText variant="caption" tone="muted">
+            No parent observations match the current filter.
+          </PlayText>
+        ) : (
+          reportData.observations.map((obs) => (
+            <PlayText key={obs.id} variant="body" tone="muted">
+              • [{obs.observedDate}] {obs.title}
+              {obs.note ? ` — ${obs.note}` : ''}
+            </PlayText>
+          ))
+        )}
+      </PlayCard>
+
+      <PlayCard variant="sky" shadow="none" padding={16}>
+        <PlayText variant="subheading">
+          Activity History ({reportData.activityHistory.length})
+        </PlayText>
+        {reportData.activityHistory.length === 0 ? (
+          <PlayText variant="caption" tone="muted">
+            No completed activities match the current filter.
+          </PlayText>
+        ) : (
+          reportData.activityHistory.map(({ activity, record }) => (
+            <PlayText key={activity.id} variant="body" tone="muted">
+              • {activity.title} ({activity.durationMinutes} min
+              {record.lastTriedAt
+                ? ` • ${formatMilestoneTimestamp(record.lastTriedAt)}`
+                : ''}
+              )
+            </PlayText>
+          ))
+        )}
+      </PlayCard>
+
+      <PlayText variant="heading">Domain Breakdown</PlayText>
       {domains.map((item) => {
         const meta = DOMAIN_META[item.domain];
         return (
@@ -307,6 +500,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+  exportActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
   heroRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -336,5 +533,14 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
+  },
+  filterRow: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderWidth: 1,
   },
 });
