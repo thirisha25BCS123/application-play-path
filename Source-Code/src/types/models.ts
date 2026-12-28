@@ -1,0 +1,90 @@
+export type DevelopmentDomain =
+  | 'physical'
+  | 'cognitive'
+  | 'language'
+  | 'social'
+  | 'emotional';
+
+export type MilestoneStatus = 'not_yet' | 'emerging' | 'achieved';
+
+export type AgeBandId =
+  | '0-3m'
+  | '3-6m'
+  | '6-9m'
+  | '9-12m'
+  | '12-18m'
+  | '18-24m'
+  | '2-3y'
+  | '3-4y'
+  | '4-5y';
+
+export interface AgeBand {
+  id: AgeBandId;
+  label: string;
+  minMonths: number;
+  maxMonths: number;
+  summary: string;
+}
+
+export interface ChildProfile {
+  id: string;
+  name: string;
+  dateOfBirth: string; // ISO YYYY-MM-DD
+  avatarColor: string;
+  createdAt: string;
+}
+
+export interface Milestone {
+  id: string;
+  ageBand: AgeBandId;
+  domain: DevelopmentDomain;
+  title: string;
+  description: string;
+  tip: string;
+  isRedFlagItem?: boolean;
+}
+
+export interface MilestoneRecord {
+  childId: string;
+  milestoneId: string;
+  status: MilestoneStatus;
+  achievedDate?: string;
+  note?: string;
+  updatedAt: string;
+}
+
+export interface LearningActivity {
+  id: string;
+  ageBand: AgeBandId;
+  domain: DevelopmentDomain;
+  title: string;
+  durationMinutes: number;
+  materials: string[];
+  steps: string[];
+  benefit: string;
+}
+
+export interface ActivityRecord {
+  childId: string;
+  activityId: string;
+  isTried: boolean;
+  isFavorite: boolean;
+  lastTriedAt?: string;
+}
+
+export interface DomainProgress {
+  domain: DevelopmentDomain;
+  total: number;
+  achieved: number;
+  emerging: number;
+  notYet: number;
+  completionPercent: number;
+}
+
+export interface PlayPathState {
+  children: ChildProfile[];
+  activeChildId: string | null;
+  milestoneRecords: Record<string, MilestoneRecord>; // key: `${childId}:${milestoneId}`
+  activityRecords: Record<string, ActivityRecord>;   // key: `${childId}:${activityId}`
+  themeMode: 'system' | 'light' | 'dark';
+}

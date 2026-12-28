@@ -1,0 +1,88 @@
+import { LearningActivity } from '../types/models';
+
+export const SEED_ACTIVITIES: LearningActivity[] = [
+  {
+    id: 'act-1',
+    ageBand: '0-3m',
+    domain: 'cognitive',
+    title: 'High-Contrast Visual Tracking',
+    durationMinutes: 5,
+    materials: ['Black-and-white card or rattle'],
+    steps: [
+      'Hold the card about 10 inches from your baby’s face.',
+      'Wait for your baby to focus on the pattern.',
+      'Slowly move the card left to right and back.',
+    ],
+    benefit: 'Supports early eye-tracking muscles and visual concentration.',
+  },
+  {
+    id: 'act-2',
+    ageBand: '3-6m',
+    domain: 'physical',
+    title: 'Tummy Time Reach & Roll',
+    durationMinutes: 8,
+    materials: ['Soft play mat', 'Favorite rattle'],
+    steps: [
+      'Place your baby on their tummy on a clean firm mat.',
+      'Hold a rattle slightly off to one side.',
+      'Celebrate any reach, pivot, or rolling attempt.',
+    ],
+    benefit: 'Strengthens neck, shoulder, and core muscles needed for crawling.',
+  },
+  {
+    id: 'act-3',
+    ageBand: '12-18m',
+    domain: 'language',
+    title: 'Naming Basket Discovery',
+    durationMinutes: 10,
+    materials: ['Small basket', '4–5 safe household items'],
+    steps: [
+      'Fill a basket with safe items like a spoon, cup, sock, and ball.',
+      'Let your toddler pull out one item at a time.',
+      'Say the item name clearly and model how it is used.',
+    ],
+    benefit: 'Expands early vocabulary and connects words to real objects.',
+  },
+  {
+    id: 'act-4',
+    ageBand: '2-3y',
+    domain: 'cognitive',
+    title: 'Color & Shape Sort Parade',
+    durationMinutes: 12,
+    materials: ['Colored bowls or sheets', 'Blocks or soft toys'],
+    steps: [
+      'Place two or three colored bowls on the floor.',
+      'Pick one toy and match it to the same color bowl.',
+      'Invite your child to sort the rest and celebrate effort.',
+    ],
+    benefit: 'Builds early categorization, focus, and problem-solving skills.',
+  },
+  {
+    id: 'act-5',
+    ageBand: '2-3y',
+    domain: 'emotional',
+    title: 'Feelings Mirror Game',
+    durationMinutes: 10,
+    materials: ['Child-safe mirror'],
+    steps: [
+      'Sit together in front of a mirror.',
+      'Make a happy, surprised, or sleepy face and name it.',
+      'Let your child copy or invent their own feelings face.',
+    ],
+    benefit: 'Helps toddlers recognize and express emotions in a playful way.',
+  },
+  {
+    id: 'act-6',
+    ageBand: '4-5y',
+    domain: 'social',
+    title: 'Story Circle Turn-Taking',
+    durationMinutes: 15,
+    materials: ['Picture book or 3 random toys'],
+    steps: [
+      'Take turns adding one sentence each to invent a silly story.',
+      'Use a soft toy as the "talking token" to signal whose turn it is.',
+      'End by asking your child what the characters felt.',
+    ],
+    benefit: 'Encourages cooperative listening, empathy, and narrative language.',
+  },
+];

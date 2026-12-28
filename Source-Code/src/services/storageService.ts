@@ -1,0 +1,40 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { PlayPathState } from '../types/models';
+
+const STORAGE_KEY = 'playpath.state.v1';
+
+export const DEFAULT_STATE: PlayPathState = {
+  children: [],
+  activeChildId: null,
+  milestoneRecords: {},
+  activityRecords: {},
+  themeMode: 'system',
+};
+
+export async function loadPlayPathState(): Promise<PlayPathState> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_STATE;
+    const parsed = JSON.parse(raw) as Partial<PlayPathState>;
+    return {
+      children: Array.isArray(parsed.children) ? parsed.children : [],
+      activeChildId: parsed.activeChildId ?? null,
+      milestoneRecords: parsed.milestoneRecords ?? {},
+      activityRecords: parsed.activityRecords ?? {},
+      themeMode:
+        parsed.themeMode === 'light' || parsed.themeMode === 'dark'
+          ? parsed.themeMode
+          : 'system',
+    };
+  } catch {
+    return DEFAULT_STATE;
+  }
+}
+
+export async function savePlayPathState(state: PlayPathState): Promise<void> {
+  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+export async function clearPlayPathState(): Promise<void> {
+  await AsyncStorage.removeItem(STORAGE_KEY);
+}

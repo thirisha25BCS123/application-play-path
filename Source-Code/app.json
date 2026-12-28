@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "PlayPath",
+    "slug": "playpath",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.example.playpath",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#2E7D6B"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "PlayPath — Toddler Milestone Tracker"
+    },
+    "extra": {
+      "apiBaseUrl": "http://localhost:8000",
+      "supabaseConfigured": false
+    }
+  }
+}
