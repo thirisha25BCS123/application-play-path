@@ -15,6 +15,7 @@ import {
 } from '../components/ui';
 import { GardenBed } from '../components/garden/GardenBed';
 import { DomainGardenSections } from '../components/garden/DomainGardenSections';
+import { RewardSummaryBanner } from '../components/rewards/RewardSummaryBanner';
 import { usePlayPath } from '../context/PlayPathContext';
 import { useTheme } from '../theme';
 import {
@@ -23,6 +24,7 @@ import {
   getAgeBandForMonths,
 } from '../data/ageBands';
 import { buildGardenPlants } from '../services/gardenService';
+import { computeChildRewards } from '../services/rewardService';
 import {
   computeDomainProgress,
   computeOverallProgress,
@@ -55,6 +57,22 @@ export function HomeScreen() {
   const guidanceItems = getGuidanceItems(
     activeChild?.id ?? null,
     state.milestoneRecords
+  );
+
+  const rewards = useMemo(
+    () =>
+      computeChildRewards({
+        childId: activeChild?.id ?? null,
+        milestoneRecords: state.milestoneRecords,
+        activityRecords: state.activityRecords,
+        observations: state.observations,
+      }),
+    [
+      activeChild?.id,
+      state.milestoneRecords,
+      state.activityRecords,
+      state.observations,
+    ]
   );
 
   const ageBand = activeChild
@@ -193,6 +211,12 @@ export function HomeScreen() {
             title="Development Progress"
             subtitle={`${overall.achieved} achieved • ${overall.emerging} emerging of ${overall.total} milestones`}
             percent={overall.percent}
+          />
+
+          <RewardSummaryBanner
+            childName={activeChild.name}
+            rewards={rewards}
+            onPress={() => navigation.navigate('Rewards')}
           />
 
           <View style={styles.scopeRow}>

@@ -16,6 +16,7 @@ export type RootStackParamList = {
   MainTabs: undefined;
   ChildDashboard: { childId?: string } | undefined;
   CategoryExplorer: { domain: DevelopmentDomain };
+  Rewards: undefined;
   Profiles: undefined;
   ActivityDetail: { activityId: string };
   Settings: undefined;

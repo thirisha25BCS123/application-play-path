@@ -14,6 +14,7 @@ import { RegisterScreen } from '../screens/RegisterScreen';
 import { ForgotPasswordScreen } from '../screens/ForgotPasswordScreen';
 import { ChildDashboardScreen } from '../screens/ChildDashboardScreen';
 import { CategoryExplorerScreen } from '../screens/CategoryExplorerScreen';
+import { RewardsScreen } from '../screens/RewardsScreen';
 import { ProfilesScreen } from '../screens/ProfilesScreen';
 import { ActivityDetailScreen } from '../screens/ActivityDetailScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
@@ -99,6 +100,11 @@ export function RootNavigator() {
           name="CategoryExplorer"
           component={CategoryExplorerScreen}
           options={{ title: 'Development Garden' }}
+        />
+        <Stack.Screen
+          name="Rewards"
+          component={RewardsScreen}
+          options={{ title: 'Stars & Badges' }}
         />
         <Stack.Screen
           name="Profiles"

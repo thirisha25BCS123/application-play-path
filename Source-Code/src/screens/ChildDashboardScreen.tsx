@@ -10,6 +10,7 @@ import { MilestoneCard } from '../components/MilestoneCard';
 import { ActivityCard } from '../components/ActivityCard';
 import { DomainGardenSections } from '../components/garden/DomainGardenSections';
 import { GardenBed } from '../components/garden/GardenBed';
+import { RewardSummaryBanner } from '../components/rewards/RewardSummaryBanner';
 import {
   GradientBanner,
   PlayCard,
@@ -36,6 +37,7 @@ import {
   computeDomainProgress,
   computeOverallProgress,
 } from '../services/reportService';
+import { computeChildRewards } from '../services/rewardService';
 import { useTheme } from '../theme';
 import { RootStackParamList } from '../navigation/types';
 
@@ -122,6 +124,22 @@ export function ChildDashboardScreen() {
         (r) => r.childId === targetChild.id && r.isTried
       ).length,
     [state.activityRecords, targetChild.id]
+  );
+
+  const rewards = useMemo(
+    () =>
+      computeChildRewards({
+        childId: targetChild.id,
+        milestoneRecords: state.milestoneRecords,
+        activityRecords: state.activityRecords,
+        observations: state.observations,
+      }),
+    [
+      targetChild.id,
+      state.milestoneRecords,
+      state.activityRecords,
+      state.observations,
+    ]
   );
 
   return (
@@ -225,6 +243,12 @@ export function ChildDashboardScreen() {
         title={`${targetChild.name}’s Development Summary`}
         subtitle={`${overall.achieved} achieved • ${overall.emerging} emerging of ${overall.total} milestones`}
         percent={overall.percent}
+      />
+
+      <RewardSummaryBanner
+        childName={targetChild.name}
+        rewards={rewards}
+        onPress={() => navigation.navigate('Rewards')}
       />
 
       <GardenBed
