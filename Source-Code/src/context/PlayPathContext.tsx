@@ -51,10 +51,11 @@ interface PlayPathContextValue {
   setMilestoneStatus: (
     milestoneId: string,
     status: MilestoneStatus,
-    note?: string
+    note?: string,
+    childIdOverride?: string
   ) => void;
-  toggleActivityTried: (activityId: string) => void;
-  toggleActivityFavorite: (activityId: string) => void;
+  toggleActivityTried: (activityId: string, childIdOverride?: string) => void;
+  toggleActivityFavorite: (activityId: string, childIdOverride?: string) => void;
   setThemeMode: (mode: 'system' | 'light' | 'dark') => void;
   completeOnboarding: (email?: string | null) => void;
   resetOnboarding: () => void;
@@ -157,17 +158,42 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
           prev.activeChildId === childId
             ? remaining[0]?.id ?? null
             : prev.activeChildId;
-        return { ...prev, children: remaining, activeChildId };
+
+        const prefix = `${childId}:`;
+        const milestoneRecords = Object.fromEntries(
+          Object.entries(prev.milestoneRecords).filter(
+            ([key]) => !key.startsWith(prefix)
+          )
+        );
+        const activityRecords = Object.fromEntries(
+          Object.entries(prev.activityRecords).filter(
+            ([key]) => !key.startsWith(prefix)
+          )
+        );
+
+        return {
+          ...prev,
+          children: remaining,
+          activeChildId,
+          milestoneRecords,
+          activityRecords,
+        };
       });
     },
     [persist]
   );
 
   const setMilestoneStatus = useCallback(
-    (milestoneId: string, status: MilestoneStatus, note?: string) => {
+    (
+      milestoneId: string,
+      status: MilestoneStatus,
+      note?: string,
+      childIdOverride?: string
+    ) => {
       persist((prev) => {
-        if (!prev.activeChildId) return prev;
-        const key = makeMilestoneKey(prev.activeChildId, milestoneId);
+        const targetChildId = childIdOverride ?? prev.activeChildId;
+        if (!targetChildId) return prev;
+        const key = makeMilestoneKey(targetChildId, milestoneId);
         const existing = prev.milestoneRecords[key];
         const nowIso = new Date().toISOString();
         const prevHistory = existing?.history ?? [];
@@ -181,7 +207,7 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
         ].slice(0, 25);
 
         const nextRecord = {
-          childId: prev.activeChildId,
+          childId: targetChildId,
           milestoneId,
           status,
           achievedDate:
@@ -232,10 +258,11 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
   }, [isLoaded, state.activeChildId]);
 
   const toggleActivityTried = useCallback(
-    (activityId: string) => {
+    (activityId: string, childIdOverride?: string) => {
       persist((prev) => {
-        if (!prev.activeChildId) return prev;
-        const key = makeActivityKey(prev.activeChildId, activityId);
+        const targetChildId = childIdOverride ?? prev.activeChildId;
+        if (!targetChildId) return prev;
+        const key = makeActivityKey(targetChildId, activityId);
         const existing = prev.activityRecords[key];
         const nextTried = !existing?.isTried;
         return {
@@ -243,7 +270,7 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
           activityRecords: {
             ...prev.activityRecords,
             [key]: {
-              childId: prev.activeChildId,
+              childId: targetChildId,
               activityId,
               isTried: nextTried,
               isFavorite: existing?.isFavorite ?? false,
@@ -257,17 +284,18 @@ export function PlayPathProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleActivityFavorite = useCallback(
-    (activityId: string) => {
+    (activityId: string, childIdOverride?: string) => {
       persist((prev) => {
-        if (!prev.activeChildId) return prev;
-        const key = makeActivityKey(prev.activeChildId, activityId);
+        const targetChildId = childIdOverride ?? prev.activeChildId;
+        if (!targetChildId) return prev;
+        const key = makeActivityKey(targetChildId, activityId);
         const existing = prev.activityRecords[key];
         return {
           ...prev,
           activityRecords: {
             ...prev.activityRecords,
             [key]: {
-              childId: prev.activeChildId,
+              childId: targetChildId,
               activityId,
               isTried: existing?.isTried ?? false,
               isFavorite: !existing?.isFavorite,

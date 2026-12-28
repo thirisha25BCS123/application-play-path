@@ -13,7 +13,7 @@ export type RootStackParamList = {
   Register: undefined;
   ForgotPassword: { initialEmail?: string } | undefined;
   MainTabs: undefined;
-  ChildDashboard: undefined;
+  ChildDashboard: { childId?: string } | undefined;
   CategoryExplorer: { domain: DevelopmentDomain };
   Profiles: undefined;
   ActivityDetail: { activityId: string };

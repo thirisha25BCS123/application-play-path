@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { EmptyState } from '../components/EmptyState';
@@ -20,6 +22,7 @@ import {
 import { computeOverallProgress } from '../services/reportService';
 import { useTheme } from '../theme';
 import { ChildProfile } from '../types/models';
+import { RootStackParamList } from '../navigation/types';
 
 const AVATAR_COLORS = ['#6B57B8', '#2C8A6E', '#C96A3B', '#2B79B8', '#B85D82'];
 const AVATAR_ICONS: Array<keyof typeof Ionicons.glyphMap> = [
@@ -38,6 +41,8 @@ function isValidIsoDate(value: string): boolean {
 
 export function ProfilesScreen() {
   const theme = useTheme();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { state, addChild, updateChild, selectChild, deleteChild } =
     usePlayPath();
 
@@ -239,6 +244,10 @@ export function ProfilesScreen() {
                 isActive={state.activeChildId === child.id}
                 achievedCount={overall.achieved}
                 onSelect={() => selectChild(child.id)}
+                onOpenDashboard={() => {
+                  selectChild(child.id);
+                  navigation.navigate('ChildDashboard', { childId: child.id });
+                }}
                 onEdit={() => startEditing(child)}
                 onDelete={() => {
                   if (editingId === child.id) resetForm();

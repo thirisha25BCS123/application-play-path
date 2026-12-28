@@ -15,6 +15,7 @@ interface ChildProfileCardProps {
   isActive: boolean;
   achievedCount: number;
   onSelect: () => void;
+  onOpenDashboard: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -24,6 +25,7 @@ export function ChildProfileCard({
   isActive,
   achievedCount,
   onSelect,
+  onOpenDashboard,
   onEdit,
   onDelete,
 }: ChildProfileCardProps) {
@@ -116,6 +118,27 @@ export function ChildProfileCard({
             </PlayText>
           </Pressable>
         ) : null}
+
+        <Pressable
+          onPress={onOpenDashboard}
+          style={[
+            styles.actionBtn,
+            {
+              backgroundColor: theme.colors.primarySoft,
+              borderColor: theme.colors.primary,
+              borderRadius: theme.radius.pill,
+            },
+          ]}
+        >
+          <Ionicons
+            name="flower-outline"
+            size={15}
+            color={theme.colors.primary}
+          />
+          <PlayText variant="label" tone="primary">
+            Dashboard
+          </PlayText>
+        </Pressable>
 
         <Pressable
           onPress={onEdit}
